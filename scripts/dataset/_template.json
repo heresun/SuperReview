@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "description": "BeeReview Ground Truth 数据集模板。每个 case 描述一次真实 review 场景及其 ground truth findings。",
+  "case_id": "BUG-YYYY-MM-XXX",
+  "source": "real_bug | cve | synthetic | postmortem",
+  "title": "简要描述该 case",
+  "language": "java | python | typescript | go | ...",
+  "diff": "git diff 格式的代码变更",
+  "context_files": {
+    "src/foo/Bar.java": "可选: 提供相关文件完整内容以辅助 review"
+  },
+  "ground_truth": [
+    {
+      "id": "gt-001",
+      "severity": "critical | major | minor | nit",
+      "category": "security | logic | performance | maintainability",
+      "file": "src/foo/Bar.java",
+      "line_range": [42, 45],
+      "title": "SQL injection via raw username concatenation",
+      "human_description": "人工标注的真实问题描述",
+      "cwe": "CWE-89",
+      "tags": ["sql-injection"]
+    }
+  ],
+  "is_negative_sample": false,
+  "expected_verdict": "approve | approve_with_suggestions | request_changes",
+  "notes": "可选: 这个 case 来自哪个 bug 报告/postmortem/CVE 编号"
+}

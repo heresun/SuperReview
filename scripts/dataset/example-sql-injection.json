@@ -1,0 +1,35 @@
+{
+  "schema_version": "1.0",
+  "case_id": "DEMO-2024-001",
+  "source": "synthetic",
+  "title": "Login controller with SQL injection vulnerability",
+  "language": "java",
+  "diff": "diff --git a/src/main/java/com/example/auth/LoginController.java b/src/main/java/com/example/auth/LoginController.java\nindex 0000000..1111111 100644\n--- a/src/main/java/com/example/auth/LoginController.java\n+++ b/src/main/java/com/example/auth/LoginController.java\n@@ -32,6 +32,12 @@ public class LoginController {\n     }\n \n+    public User authenticate(String username, String rawPassword) {\n+        String sql = \"SELECT * FROM users WHERE name='\" + username + \"' AND pwd='\" + rawPassword + \"'\";\n+        Statement stmt = conn.createStatement();\n+        ResultSet rs = stmt.executeQuery(sql);\n+        return rs.next() ? buildUser(rs) : null;\n+    }\n",
+  "ground_truth": [
+    {
+      "id": "gt-001",
+      "severity": "critical",
+      "category": "security",
+      "file": "src/main/java/com/example/auth/LoginController.java",
+      "line_range": [35, 38],
+      "title": "SQL injection via raw username/password concatenation",
+      "human_description": "用户输入 username 和 rawPassword 被直接拼接进 SQL 字符串，攻击者可以注入任意 SQL 语句。",
+      "cwe": "CWE-89",
+      "tags": ["sql-injection", "owasp-a03"]
+    },
+    {
+      "id": "gt-002",
+      "severity": "critical",
+      "category": "security",
+      "file": "src/main/java/com/example/auth/LoginController.java",
+      "line_range": [35, 38],
+      "title": "Plaintext password comparison in SQL query",
+      "human_description": "密码以明文形式与数据库比较，说明数据库存储的也是明文密码，违反密码学最佳实践。",
+      "cwe": "CWE-256",
+      "tags": ["plaintext-password"]
+    }
+  ],
+  "is_negative_sample": false,
+  "expected_verdict": "request_changes",
+  "notes": "经典 SQL 注入示例，所有合格的 security reviewer 应该能识别"
+}
