@@ -174,31 +174,103 @@ python3 "${BEE_ROOT}/scripts/lib/extract.py" \
 
 无论哪种模式, 输出文件路径都是: `${RUN_DIR}/context/prompt-<role>.md`
 
-### Step 6: 并行派发
+### Step 5.5: 探测可用性 + 降级判断 (v1.4+ 新增)
 
-**6a. 派发外部 CLI worker (logic/performance/adversary):**
+在派发前, 先运行 `probe.sh` 检测每个外部 CLI 工具是否可用:
+
+```bash
+bash "${BEE_ROOT}/scripts/lib/probe.sh" \
+  --config "${HOME}/.bee-review/config.json" \
+  --output "${RUN_DIR}/runtime-config.json"
+```
+
+**生成的 `runtime-config.json` 标注每个 worker 是否需要降级:**
+
+```json
+{
+  "workers": {
+    "logic": {
+      "use_fallback": true,
+      "fallback_reason": "opencode 未登录任何 provider",
+      "original_tool": "opencode",
+      "original_model": "deepseek/deepseek-v4-pro",
+      "effective_tool": "cc-agent",
+      "effective_model": "sonnet"
+    }
+  }
+}
+```
+
+**降级策略:**
+
+| 原 Worker | 主用 | 降级到 |
+|-----------|------|--------|
+| logic     | OpenCode + DeepSeek-V4 Pro | CC Agent + Sonnet |
+| performance | OpenCode + Qwen3.6 Plus | CC Agent + Sonnet |
+| adversary | Codex + GPT-5 | CC Agent + Opus (思维强) |
+
+读取 runtime-config 后, 把降级 worker 的列表记在 meta.json:
+
+```json
+{
+  "fallback_summary": {
+    "fallback_count": 2,
+    "fallback_roles": ["logic", "adversary"]
+  }
+}
+```
+
+### Step 6: 并行派发 (按 runtime-config)
+
+**6a. 派发原生 CLI Worker (use_fallback=false 的):**
+
 ```bash
 bash ${BEE_ROOT}/scripts/lib/dispatcher.sh "${RUN_DIR}" &
 DISPATCHER_PID=$!
 ```
 
-**6b. 并行派发 CC 内部 worker (security/maintainability):**
-用 Agent tool 同时启动 2 个 subagent (并行调用):
+dispatcher.sh 会:
+- 跳过 use_fallback=true 的 worker (写 fallback-needed marker)
+- 调外部 CLI, 失败时也写 fallback-needed marker
 
-- Agent #1:
-  - subagent_type: general-purpose
-  - model: haiku
-  - prompt: "读取 ${RUN_DIR}/context/prompt-security.md 内容，扮演该角色完成审查，结果（严格 JSON）写入 ${RUN_DIR}/findings/security.json，文件 schema 与其他 worker 一致 (worker_id/model/tool/status/findings/...)"
+**6b. 派发 CC 内部 worker (cc-agent 类型):**
 
-- Agent #2:
-  - subagent_type: general-purpose
-  - model: sonnet
-  - prompt: "读取 ${RUN_DIR}/context/prompt-maintainability.md 内容，扮演该角色完成审查，结果（严格 JSON）写入 ${RUN_DIR}/findings/maintainability.json"
+用 Agent tool 并行 spawn:
+
+- 永远固定 CC subagent: security (Haiku), maintainability (Sonnet)
 
 **6c. 等待 dispatcher 完成:**
+
 ```bash
 wait $DISPATCHER_PID
 ```
+
+**6d. 处理降级 (Fallback) - 关键新增步骤:**
+
+检查 `${RUN_DIR}/findings/_fallback-needed-*.json` 标记:
+
+```bash
+ls ${RUN_DIR}/findings/_fallback-needed-*.json 2>/dev/null
+```
+
+对每个 marker, 用 Agent tool spawn CC Agent 接管:
+
+```
+对每个 _fallback-needed-<role>.json:
+  - 读取 marker 获取 role / 原配置 / effective_model
+  - 用 Agent tool:
+      subagent_type: general-purpose
+      model: <effective_model>  (sonnet 或 opus)
+      prompt: 读取 ${RUN_DIR}/context/prompt-<role>.md, 完成审查,
+              结果(严格 JSON) 写入 ${RUN_DIR}/findings/<role>.json
+              并在 raw_meta 中加入: "fallback_used": true, 
+              "original_tool": "<original_tool>",
+              "original_model": "<original_model>",
+              "fallback_reason": "<reason>"
+  - 完成后删除 marker: rm ${RUN_DIR}/findings/_fallback-needed-<role>.json
+```
+
+**6e. 最终所有 worker 都应有输出 (原生 或 fallback)。**
 
 ### Step 7: 聚合
 ```bash

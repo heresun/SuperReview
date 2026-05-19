@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.4.0",
   "description": "BeeReview AI 蜂群代码 Review 系统配置",
   "workers": {
     "security": {
@@ -27,7 +27,12 @@
       "fallback_model": "opencode/deepseek-v4-flash-free",
       "role": "logic",
       "timeout_seconds": 120,
-      "prompt_template": "prompts/prompt-logic.md"
+      "prompt_template": "prompts/prompt-logic.md",
+      "fallback": {
+        "tool": "cc-agent",
+        "model": "sonnet",
+        "description": "DeepSeek 不可用时, 用 Claude Sonnet 替代逻辑审查"
+      }
     },
     "performance": {
       "enabled": true,
@@ -35,7 +40,12 @@
       "model": "opencode/qwen3.6-plus-free",
       "role": "performance",
       "timeout_seconds": 120,
-      "prompt_template": "prompts/prompt-performance.md"
+      "prompt_template": "prompts/prompt-performance.md",
+      "fallback": {
+        "tool": "cc-agent",
+        "model": "sonnet",
+        "description": "Qwen 不可用时, 用 Claude Sonnet 替代性能审查"
+      }
     },
     "adversary": {
       "enabled": true,
@@ -44,7 +54,12 @@
       "fallback_model": "gpt-4o",
       "role": "adversary",
       "timeout_seconds": 120,
-      "prompt_template": "prompts/prompt-adversary.md"
+      "prompt_template": "prompts/prompt-adversary.md",
+      "fallback": {
+        "tool": "cc-agent",
+        "model": "opus",
+        "description": "GPT-5 不可用时, 用 Claude Opus 替代红队对抗 (思维链强)"
+      }
     }
   },
   "arbiter": {
@@ -73,7 +88,22 @@
     "confidence_threshold": 0.6
   },
   "privacy": {
-    "block_external_workers_when": ["internal", "confidential"],
-    "external_workers": ["logic", "performance", "adversary"]
+    "block_external_workers_when": [
+      "internal",
+      "confidential"
+    ],
+    "external_workers": [
+      "logic",
+      "performance",
+      "adversary"
+    ]
+  },
+  "fallback_policy": {
+    "enabled": true,
+    "auto_fallback_on_unavailable": true,
+    "auto_fallback_on_failure": true,
+    "fallback_strategy": "claude-equivalent",
+    "max_retries_before_fallback": 1,
+    "log_fallback_events": true
   }
 }

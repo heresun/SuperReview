@@ -7,6 +7,65 @@
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-05-19
+
+### 🛡 新增 - 智能降级 (Fallback) 策略
+
+#### 背景
+v1.3 之前: 如果 opencode/codex 不可用或指定模型不可用, 对应 worker 直接失败,
+导致蜂群审查覆盖不全。v1.4 引入完整的降级机制, 任何外部 worker 失败都
+自动用 Claude 模型替代, 保证 5 个维度永远齐全。
+
+#### 新增 (Added)
+- **`scripts/lib/probe.sh`** - 运行前可用性探测器 (177 行)
+  - 探测 opencode/codex CLI 是否安装 + 是否登录
+  - 生成 `runtime-config.json` 标注每个 worker 是否需降级
+  - --quick (默认) / --thorough (试调用各模型) 两种模式
+- **config.json.template fallback 字段**
+  - 每个外部 worker 配置 Claude 替代模型
+  - logic / performance → Claude Sonnet
+  - adversary → Claude Opus (思维链强, 适合红队)
+- **`fallback_policy` 顶层配置**
+  - `auto_fallback_on_unavailable`: 工具不可用时自动降级
+  - `auto_fallback_on_failure`: 运行时失败自动降级
+  - `max_retries_before_fallback`: 降级前重试次数
+
+#### 改进 (Changed)
+- **`scripts/lib/dispatcher.sh` 增加 fallback 标记机制**
+  - 读 runtime-config.json (优先) 或 config.json (兜底)
+  - use_fallback=true 的 worker 跳过派发, 写 `_fallback-needed-<role>.json`
+  - 外部 CLI 运行时失败也写 marker (运行时降级)
+- **`agents/bee-orchestrator.md` 新增 Step 5.5 + 6d**
+  - Step 5.5: 派发前调 probe.sh 探测可用性
+  - Step 6d: 派发后扫描 fallback marker, 用 CC Agent 接管失败 worker
+  - 在 finding 的 raw_meta 中标注 fallback_used 元信息
+
+#### 降级策略对照表
+
+| 原 Worker | 主用 | 降级到 |
+|-----------|------|--------|
+| logic     | OpenCode + DeepSeek-V4 Pro | CC Agent + Sonnet |
+| performance | OpenCode + Qwen3.6 Plus | CC Agent + Sonnet |
+| adversary | Codex + GPT-5 | CC Agent + Opus |
+
+#### 触发降级的场景
+- ✅ opencode 未安装 → logic/performance 走 Sonnet
+- ✅ codex 未安装 → adversary 走 Opus
+- ✅ opencode 未登录任何 provider → 同上
+- ✅ codex 401 unauthorized → adversary 降级
+- ✅ 外部 CLI 运行时失败 (exit != 0 / timeout) → 实时降级
+- ✅ 指定模型不可用 (404 / 451) → 同上
+
+### 关键设计决策
+- ✅ **保底原则**: 5 个 worker 维度永远齐全, 即使外部工具不可用
+- ✅ **透明降级**: finding 中标注 fallback_used, 让用户知道某个 worker 是降级版
+- ✅ **双层降级**: 派发前探测 (probe.sh) + 派发后运行时失败 (dispatcher 标记)
+- ✅ **不静默失败**: dispatcher 失败 → 立即标记 → orchestrator 接管, 而非简单跳过
+
+### 兼容性
+- 完全向后兼容: 老 config.json 没有 fallback 字段也能工作 (用默认 sonnet/opus)
+- runtime-config.json 不存在时 dispatcher 退回到 config.json
+
 ## [1.3.0] - 2026-05-19
 
 ### 🎯 重大重构 - 从"diff 审查"到"代码审查"
