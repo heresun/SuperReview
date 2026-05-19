@@ -1,6 +1,6 @@
 {
   "name": "bee-review",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "AI 蜂群代码 Review - 跨厂商异构多模型协同代码审查。编排 Claude Code + OpenCode + Codex 三大 CLI Agent，通过角色化分工 + Severity 分层聚合实现更高漏报检出率。",
   "author": {
     "name": "David / 焦小糖 (焦点科技)",

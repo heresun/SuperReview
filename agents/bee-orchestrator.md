@@ -94,15 +94,61 @@ mkdir -p "${RUN_DIR}"/{context,findings,report}
 请评估代码的整体质量, 而非局限于"新引入的问题"。
 ```
 
-### Step 5: 为每个 Worker 生成专属 prompt
+### Step 5: 为每个 Worker 生成专属 prompt (**按 review_mode 适配**)
 
 读取 ${BEE_ROOT}/scripts/prompts/_schema.md 和每个 prompt-*.md，
-在末尾拼接以下 context section:
+在末尾按 `review_mode` 拼接不同的 context section。
+
+#### 5A. `code-quality-review` 模式 (来自 --file/--method/--dir)
+
+**用 extract.py 已生成的 code 格式** (带行号、文件元数据), 直接附加, 不要再包装为 diff:
+
+```bash
+python3 "${BEE_ROOT}/scripts/lib/extract.py" \
+  --file "<path>" \
+  --format code \
+  --output "${RUN_DIR}/context/code-input.md"
+```
+
+然后在每个 worker prompt 末尾追加:
 
 ```markdown
 ---
 
-# 本次审查的具体输入
+# 本次审查的代码
+
+## 审查模式
+**code-quality-review** — 评估代码本身的质量, 不是评估"变更"。
+请**专注于代码逻辑、业务正确性、安全漏洞等**, 不要关心"diff 里加了什么"。
+
+## 审查目标
+<review_target, 例如 "PaymentService.processOrder() 方法">
+
+## 风险等级
+<risk_level>
+
+## 待审查的代码
+
+<code-input.md 内容 (带行号的代码块)>
+
+---
+
+请基于上述代码进行审查。
+**只输出 JSON, 严格遵守上方 schema, 不要任何 markdown 之外的解释。**
+```
+
+#### 5B. `change-review` 模式 (来自 --diff/--revision/--pr/无参数)
+
+**仍然使用 diff 格式**, 但提示词强调"审查代码本身, 不只是变更":
+
+```markdown
+---
+
+# 本次审查输入
+
+## 审查模式
+**change-review** — 输入是 git diff 格式, 但你的任务依然是**审查代码本身**。
+不要只盯着 + 标记的新增行, 要评估完整的代码逻辑和业务正确性。
 
 ## 变更文件列表
 <changed_files.txt 内容>
@@ -118,11 +164,15 @@ mkdir -p "${RUN_DIR}"/{context,findings,report}
 - 风险等级: <risk_level>
 - 变更行数: <N>
 
-请按照本提示词上方定义的角色和输出 schema 进行审查。
-**只输出 JSON，不要任何 markdown 之外的解释。**
+---
+
+请基于上方代码进行审查 (不只是评估变更, 而是评估代码现状)。
+**只输出 JSON, 严格遵守上方 schema, 不要任何 markdown 之外的解释。**
 ```
 
-输出到 ${RUN_DIR}/context/prompt-<role>.md
+#### 5C. 通用要求
+
+无论哪种模式, 输出文件路径都是: `${RUN_DIR}/context/prompt-<role>.md`
 
 ### Step 6: 并行派发
 

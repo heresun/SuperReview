@@ -7,6 +7,45 @@
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-05-19
+
+### 🎯 重大重构 - 从"diff 审查"到"代码审查"
+
+#### 背景
+v1.0~1.2 的设计偏向"diff/变更对比", 但用户的真实需求是"审查代码本身, 找出逻辑/业务 bug"。
+v1.3 完成根本性重新定位: BeeReview 是**代码审查工具**, 不是变更对比工具。
+
+#### 改进 (Changed) - **核心变化**
+- **重构 5 个 Worker 提示词** (security/maintainability/logic/performance/adversary)
+  - 加入"⚠️ 核心原则: 你审查的是代码本身, 不是代码变更"
+  - 每个 prompt 都明确: "评估代码现状, 不要纠结 diff 里加了什么"
+  - 移除"聚焦新增/修改的代码"等 diff-centric 引导
+- **重构 _schema.md**
+  - 新增"你的根本任务"段落, 强调"评判代码本身"
+  - 新增"关于输入格式"表格, 统一原则: 任何输入都是"待评判的代码"
+- **extract.py 新增 `--format code` 默认输出**
+  - 不再强行包装为 diff 格式
+  - 输出带行号的代码块 + 文件元数据 + 上下文 (类成员/import)
+  - --diff/--revision 自动用 diff 格式 (变更场景), --file/--method/--dir 自动用 code 格式
+- **orchestrator 按 review_mode 注入不同 prompt**
+  - code-quality-review 模式: 用 code 格式 (行号代码块)
+  - change-review 模式: 用 diff 格式, 但 prompt 提醒"审查代码本身, 不只是变更"
+- **README + SKILL.md 全面重新定位**
+  - 开头明确: "BeeReview 是代码审查工具, 不是变更对比工具"
+  - 主推用法从 /bee-review (diff) 改为 /bee-review --file/--method (代码审查)
+  - PR/diff 审查降为"其中一种输入模式"
+
+#### 设计原则
+- ✅ 用户在意"代码对不对", 不是"和老代码差什么"
+- ✅ 即使输入是 diff, Worker 也要把它当"待评判的代码"
+- ✅ 文件/方法/目录是主推用法 (代码审查), diff/PR 是次要用法 (变更审查)
+- ✅ Worker prompt 反复强调"代码本身", 抵抗 LLM 被 diff 格式带偏
+
+#### 兼容性
+- 完全向后兼容: --diff/--revision/--pr 仍可用
+- 默认 git diff HEAD 行为不变
+- extract.py 提供 --format diff 保留旧行为
+
 ## [1.2.0] - 2026-05-19
 
 ### ✨ 新增 - 按文件/方法/目录审查

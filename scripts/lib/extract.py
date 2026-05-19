@@ -226,6 +226,38 @@ def extract_class_context(content: str, lang: str) -> str:
 # ─────────────────────────────────────────────────────────────
 # diff 包装
 # ─────────────────────────────────────────────────────────────
+
+def wrap_as_code(file_path: str, content: str, header_comment: str = "", language: str = "") -> str:
+    """把代码内容包装为'代码审查输入'格式 (非 diff, 带行号 + 文件元数据)"""
+    lines = content.split("\n")
+    line_count = len(lines)
+    lang_hint = language or detect_language(Path(file_path)) or ""
+
+    output = []
+    output.append(f"## 文件: {file_path}")
+    if lang_hint:
+        output.append(f"## 语言: {lang_hint}")
+    output.append(f"## 行数: 1-{line_count}")
+    if header_comment:
+        output.append("")
+        output.append("### 上下文")
+        for line in header_comment.split("\n"):
+            if line.strip():
+                output.append(f"- {line}")
+    output.append("")
+    output.append("### 代码内容")
+    output.append("")
+    fence_lang = lang_hint or ""
+    output.append(f"```{fence_lang}")
+    # 带行号
+    pad = len(str(line_count))
+    for i, line in enumerate(lines, 1):
+        output.append(f"{str(i).rjust(pad)} | {line}")
+    output.append("```")
+    output.append("")
+    return "\n".join(output)
+
+
 def wrap_as_diff(file_path: str, content: str, header_comment: str = "") -> str:
     """把代码内容包装为 unified diff 格式 (作为新增文件)"""
     lines = content.split("\n")
@@ -277,9 +309,11 @@ def main():
     parser.add_argument("--method", help="方法名 (需配合 --file)")
     parser.add_argument("--dir", type=Path, help="目录路径 (递归扫描)")
     parser.add_argument("--max-files", type=int, default=20, help="目录扫描最大文件数 (默认 20)")
-    parser.add_argument("--output", "-o", type=Path, help="输出 patch 文件路径 (不指定则输出到 stdout)")
+    parser.add_argument("--output", "-o", type=Path, help="输出文件路径 (不指定则输出到 stdout)")
     parser.add_argument("--with-context", action="store_true", default=True,
                         help="提取方法时附带类上下文 (默认 True)")
+    parser.add_argument("--format", choices=["code", "diff"], default="code",
+                        help="输出格式: code (代码审查, 带行号, 默认) / diff (变更审查, unified diff)")
     args = parser.parse_args()
 
     # 校验参数互斥
@@ -301,6 +335,7 @@ def main():
         content = args.file.read_text(encoding="utf-8", errors="replace")
         lang = detect_language(args.file)
 
+        wrap_fn = wrap_as_code if args.format == "code" else wrap_as_diff
         if args.method:
             # 方法模式
             result = extract_method(content, args.method, lang)
@@ -312,23 +347,24 @@ def main():
             if args.with_context:
                 ctx = extract_class_context(content, lang)
                 if ctx:
-                    header = f"// 来源文件: {args.file}\n// 方法范围: 第 {start_ln}~{end_ln} 行\n// === 文件上下文 (字段/import) ===\n{ctx}"
+                    header = f"来源文件: {args.file}\n方法范围: 第 {start_ln}~{end_ln} 行\n--- 文件上下文 (字段/import) ---\n{ctx}"
                 else:
-                    header = f"// 来源文件: {args.file}\n// 方法范围: 第 {start_ln}~{end_ln} 行"
-            diff_blocks.append(wrap_as_diff(str(args.file), extracted, header_comment=header))
+                    header = f"来源文件: {args.file}\n方法范围: 第 {start_ln}~{end_ln} 行"
+            diff_blocks.append(wrap_fn(str(args.file), extracted, header_comment=header))
         else:
             # 完整文件模式
-            diff_blocks.append(wrap_as_diff(str(args.file), content))
+            diff_blocks.append(wrap_fn(str(args.file), content))
 
     # 处理 --files
     elif args.files:
         paths = [Path(p.strip()) for p in args.files.split(",") if p.strip()]
+        wrap_fn = wrap_as_code if args.format == "code" else wrap_as_diff
         for p in paths:
             if not p.exists():
                 print(f"[WARN] 跳过不存在的文件: {p}", file=sys.stderr)
                 continue
             content = p.read_text(encoding="utf-8", errors="replace")
-            diff_blocks.append(wrap_as_diff(str(p), content))
+            diff_blocks.append(wrap_fn(str(p), content))
 
     # 处理 --dir
     elif args.dir:
@@ -340,9 +376,11 @@ def main():
             print(f"[ERROR] 在 {args.dir} 未找到源文件", file=sys.stderr)
             sys.exit(2)
         print(f"[INFO] 找到 {len(files)} 个文件待 review", file=sys.stderr)
+        wrap_fn = wrap_as_code if args.format == "code" else wrap_as_diff
         for p in files:
             content = p.read_text(encoding="utf-8", errors="replace")
-            diff_blocks.append(wrap_as_diff(str(p.relative_to(args.dir.parent if args.dir.parent.exists() else args.dir)), content))
+            rel_path = str(p.relative_to(args.dir.parent if args.dir.parent.exists() else args.dir))
+            diff_blocks.append(wrap_fn(rel_path, content))
 
     output = "\n".join(diff_blocks)
 

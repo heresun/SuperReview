@@ -1,22 +1,50 @@
 # 🐝 BeeReview
 
-> **AI 蜂群代码 Review** —— 跨厂商异构多模型协同审查
-> 编排 Claude Code + OpenCode + Codex，比单模型显著降低漏报率
+> **AI 蜂群代码审查系统** —— 找出代码本身的逻辑/业务/安全 bug
+> 跨厂商多模型协同 (Claude + DeepSeek + Qwen + GPT-5)
 
-[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.3.0-blue.svg)](./CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](./LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Claude%20Code-purple.svg)](https://claude.ai/cli)
+
+## 🎯 核心定位
+
+**BeeReview 是代码审查工具, 不是变更对比工具。**
+
+你的代码本身有 bug 吗? 有安全漏洞吗? 业务逻辑对吗? 性能能扛住吗?
+BeeReview 用 5 个角色化 AI Worker 帮你找这些问题。
+
+> ⚠️ BeeReview **不关心** "和老代码相比改了什么"。
+> 它关心的是 **"这段代码本身写对了吗"**。
 
 ## ✨ 核心理念
 
 不同厂商的 LLM 训练数据独立、错误模式互补。BeeReview 通过：
 
-1. **角色化分工** —— 5 个 Worker 各专攻一个维度（不让一个模型干所有事）
-2. **跨厂商异构** —— Claude + DeepSeek + Qwen + GPT-5（不只用 Claude 家族）
-3. **Severity 分层聚合** —— Critical 用 OR 逻辑，Nit 用多数投票（不一刀切）
-4. **Opus 仲裁而非投票** —— 综合判断 > 票数统计
+1. **代码审查为本** —— 评估代码本身的正确性, 不只是评估"diff 里的变化"
+2. **角色化分工** —— 5 个 Worker 各专攻一个维度 (不让一个模型干所有事)
+3. **跨厂商异构** —— Claude + DeepSeek + Qwen + GPT-5 (不只用 Claude 家族)
+4. **Severity 分层聚合** —— Critical 用 OR 逻辑, Nit 用多数投票 (不一刀切)
+5. **Opus 仲裁而非投票** —— 综合判断 > 票数统计
 
-→ 显著降低**单模型漏报率**，且**单次成本低于纯 Opus 方案**。
+→ 显著降低**单模型漏报率**, 且**单次成本低于纯 Opus 方案**。
+
+## 🚀 典型用法
+
+```bash
+# 审查现有代码 (核心场景)
+/bee-review --file src/main/java/PaymentService.java
+/bee-review --file PaymentService.java --method processOrder
+/bee-review --dir src/main/java/payment/
+
+# 审查变更 (PR/diff 场景)
+/bee-review                        # 当前未提交变更
+/bee-review --diff /tmp/x.patch
+/bee-review --revision main..HEAD
+/bee-review --pr 123
+```
+
+无论哪种输入, Worker 都**审查代码本身**, 找 bug, 而非纠结变更细节。
 
 ## 🚀 快速开始
 
