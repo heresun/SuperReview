@@ -1,12 +1,5 @@
 #!/usr/bin/env bash
-# call_opencode.sh - OpenCode CLI 统一调用封装
-# 用途: 调用 OpenCode 运行任意非交互式 Worker
-#
-# 用法:
-#   call_opencode.sh <model> <prompt-file> <output-file> [timeout_seconds]
-#
-# 示例:
-#   call_opencode.sh "deepseek/deepseek-v4-pro" prompt.md findings.json 120
+# call_opencode.sh - OpenCode CLI 统一调用封装 (v3 - 用临时文件传递, 避免转义问题)
 
 set -uo pipefail
 
@@ -17,111 +10,138 @@ TIMEOUT="${4:-120}"
 
 WORKER_ID="opencode-${MODEL//\//-}"
 LOG_FILE="${OUTPUT_FILE%.json}.log"
+RAW_FILE="${OUTPUT_FILE%.json}.raw"
+TEXT_FILE="${OUTPUT_FILE%.json}.text"
+PARSED_FILE="${OUTPUT_FILE%.json}.parsed"
 START_TS=$(date +%s)
 
-# 检查 prompt 文件存在
 if [[ ! -f "$PROMPT_FILE" ]]; then
   echo "[ERROR] prompt file not found: $PROMPT_FILE" >&2
   exit 1
 fi
 
-# 调用 opencode run，prompt 通过 stdin 传入，避免命令行参数长度限制
-RAW_OUTPUT=$(timeout "$TIMEOUT" opencode run \
+EXIT_CODE=0
+timeout "$TIMEOUT" opencode run \
   -m "$MODEL" \
   --format json \
   --dangerously-skip-permissions \
   "$(cat "$PROMPT_FILE")" \
-  2> "$LOG_FILE") || EXIT_CODE=$?
+  > "$RAW_FILE" 2> "$LOG_FILE" || EXIT_CODE=$?
 
-EXIT_CODE="${EXIT_CODE:-0}"
 END_TS=$(date +%s)
 LATENCY=$((END_TS - START_TS))
 
-# 提取 JSON: 优先匹配 ```json...``` 代码块，否则取第一个 {...}
-extract_json() {
-  local input="$1"
-  local json
-  # 1. ```json ... ``` 代码块
-  json=$(echo "$input" | awk '/```json/{flag=1;next}/```/{flag=0}flag')
-  if [[ -n "$json" ]] && echo "$json" | python3 -c "import json,sys;json.loads(sys.stdin.read())" 2>/dev/null; then
-    echo "$json"
-    return 0
-  fi
-  # 2. ``` ... ``` 任意代码块
-  json=$(echo "$input" | awk '/^```/{flag=!flag;next}flag')
-  if [[ -n "$json" ]] && echo "$json" | python3 -c "import json,sys;json.loads(sys.stdin.read())" 2>/dev/null; then
-    echo "$json"
-    return 0
-  fi
-  # 3. 第一个 {...} 块（贪婪匹配）
-  json=$(echo "$input" | python3 -c "
-import sys, re
-text = sys.stdin.read()
-match = re.search(r'\{.*\}', text, re.DOTALL)
-if match:
-    print(match.group(0))
-" 2>/dev/null)
-  if [[ -n "$json" ]] && echo "$json" | python3 -c "import json,sys;json.loads(sys.stdin.read())" 2>/dev/null; then
-    echo "$json"
-    return 0
-  fi
-  # 4. 直接尝试整个输入
-  if echo "$input" | python3 -c "import json,sys;json.loads(sys.stdin.read())" 2>/dev/null; then
-    echo "$input"
-    return 0
-  fi
-  return 1
-}
+# 提取文本 + JSON, 结果保存到 PARSED_FILE
+PARSE_EXIT=0
+python3 - "$RAW_FILE" "$TEXT_FILE" "$PARSED_FILE" <<'PYEOF' || PARSE_EXIT=$?
+import sys, json, re
 
-# 构造标准化输出
-build_response() {
+raw_file = sys.argv[1]
+text_file = sys.argv[2]
+parsed_file = sys.argv[3]
+
+# Stage 1: 拼接所有 text 段
+text_parts = []
+with open(raw_file, 'r', encoding='utf-8', errors='replace') as f:
+    for line in f:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            obj = json.loads(line)
+        except Exception:
+            continue
+        if obj.get("type") == "text" and isinstance(obj.get("part"), dict):
+            t = obj["part"].get("text", "")
+            if t:
+                text_parts.append(t)
+
+assistant_text = "".join(text_parts)
+with open(text_file, 'w', encoding='utf-8') as f:
+    f.write(assistant_text)
+
+if not assistant_text:
+    sys.exit(1)
+
+# Stage 2: 提取 JSON
+def try_parse(s):
+    try:
+        return json.loads(s)
+    except Exception:
+        return None
+
+result = None
+m = re.search(r"```json\s*\n?(.*?)\n?```", assistant_text, re.DOTALL)
+if m:
+    result = try_parse(m.group(1))
+if result is None:
+    m = re.search(r"```\s*\n?(.*?)\n?```", assistant_text, re.DOTALL)
+    if m:
+        result = try_parse(m.group(1))
+if result is None:
+    m = re.search(r"(\{.*\})", assistant_text, re.DOTALL)
+    if m:
+        result = try_parse(m.group(1))
+if result is None:
+    result = try_parse(assistant_text.strip())
+
+if result is None:
+    sys.exit(2)
+
+with open(parsed_file, 'w', encoding='utf-8') as f:
+    json.dump(result, f, ensure_ascii=False, indent=2)
+sys.exit(0)
+PYEOF
+
+# 构造最终输出
+emit_response() {
   local status="$1"
-  local findings_json="$2"
-  local error_msg="${3:-}"
+  local error_msg="${2:-}"
+  python3 - "$PARSED_FILE" "$status" "$error_msg" <<PYEOF
+import json, sys, os
+parsed_file = sys.argv[1]
+status = sys.argv[2]
+error_msg = sys.argv[3] if len(sys.argv) > 3 else ""
 
-  python3 <<PY
-import json, sys
-findings_json = '''$findings_json'''
-try:
-    inner = json.loads(findings_json) if findings_json else {"findings": []}
-except Exception:
-    inner = {"findings": [], "parse_error": True, "raw_excerpt": findings_json[:500]}
+inner = {"findings": []}
+if os.path.exists(parsed_file):
+    try:
+        with open(parsed_file) as f:
+            inner = json.load(f)
+    except Exception:
+        inner = {"findings": [], "parse_error": True}
 
 resp = {
     "worker_id": "$WORKER_ID",
     "model": "$MODEL",
     "tool": "opencode",
-    "status": "$status",
+    "status": status,
     "started_at": "$(date -u -r $START_TS '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || date -u '+%Y-%m-%dT%H:%M:%SZ')",
     "latency_seconds": $LATENCY,
     "exit_code": $EXIT_CODE,
-    "error": "$error_msg" or None,
+    "error": error_msg if error_msg else None,
     "findings": inner.get("findings", []),
     "role": inner.get("role"),
     "raw_meta": {k: v for k, v in inner.items() if k != "findings"}
 }
 print(json.dumps(resp, ensure_ascii=False, indent=2))
-PY
+PYEOF
 }
 
-# 处理结果
 if [[ $EXIT_CODE -eq 124 ]]; then
-  build_response "timeout" "" "timeout after ${TIMEOUT}s" > "$OUTPUT_FILE"
+  emit_response "timeout" "timeout after ${TIMEOUT}s" > "$OUTPUT_FILE"
   echo "[ERROR] $WORKER_ID timeout" >&2
   exit 124
 elif [[ $EXIT_CODE -ne 0 ]]; then
-  build_response "failed" "" "exit code $EXIT_CODE; see $LOG_FILE" > "$OUTPUT_FILE"
+  emit_response "failed" "exit code $EXIT_CODE; see $LOG_FILE" > "$OUTPUT_FILE"
   echo "[ERROR] $WORKER_ID exit=$EXIT_CODE" >&2
   exit "$EXIT_CODE"
-fi
-
-# 提取 JSON
-if PARSED=$(extract_json "$RAW_OUTPUT"); then
-  build_response "ok" "$PARSED" > "$OUTPUT_FILE"
-  echo "[OK] $WORKER_ID done (${LATENCY}s)"
-else
-  echo "$RAW_OUTPUT" > "${OUTPUT_FILE%.json}.raw"
-  build_response "parse_failed" "" "could not extract JSON from output, see ${OUTPUT_FILE%.json}.raw" > "$OUTPUT_FILE"
-  echo "[WARN] $WORKER_ID JSON parse failed" >&2
+elif [[ $PARSE_EXIT -ne 0 ]]; then
+  emit_response "parse_failed" "could not extract JSON; see $RAW_FILE $TEXT_FILE" > "$OUTPUT_FILE"
+  echo "[WARN] $WORKER_ID JSON parse failed (raw=$RAW_FILE)" >&2
   exit 2
+else
+  emit_response "ok" "" > "$OUTPUT_FILE"
+  rm -f "$RAW_FILE" "$TEXT_FILE" "$PARSED_FILE"
+  echo "[OK] $WORKER_ID done (${LATENCY}s)"
 fi

@@ -64,12 +64,34 @@ mkdir -p "${RUN_DIR}"/{context,findings,report}
 ```json
 {
   "run_id": "...",
+  "input_type": "diff | revision | pr | file | files | method | dir",
+  "review_mode": "change-review | code-quality-review",
+  "review_target": "PR #123 | PaymentService.java | PaymentService.processOrder() | src/payment/",
   "risk_level": "critical|normal|low",
   "diff_size_lines": N,
   "changed_files": [...],
   "trigger": "manual|pr|commit",
   "data_classification": "public|internal|confidential"
 }
+```
+
+### Step 4.5: review_mode 区分
+
+根据 input_type 设置 `review_mode`:
+- `diff` / `revision` / `pr` / `default-git-diff` → `change-review` (传统变更审查)
+- `file` / `files` / `method` / `dir` → `code-quality-review` (代码质量审查)
+
+**两种模式对 Worker 的影响:**
+
+| 模式 | Worker 关注点 | 提示词调整 |
+|------|--------------|-----------|
+| `change-review` | 本次变更引入的问题 | 默认 prompt |
+| `code-quality-review` | 现有代码的质量 (不限于变更) | 提醒 Worker: "审查的是完整代码片段, 不是变更" |
+
+对于 `code-quality-review`, 在 Worker prompt 末尾追加:
+```
+注意: 本次审查的是完整代码 (类/方法/目录), 不是 git 变更。
+请评估代码的整体质量, 而非局限于"新引入的问题"。
 ```
 
 ### Step 5: 为每个 Worker 生成专属 prompt

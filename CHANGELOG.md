@@ -7,6 +7,46 @@
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-05-19
+
+### ✨ 新增 - 按文件/方法/目录审查
+
+#### 新增 (Added)
+- **代码提取脚本** `scripts/lib/extract.py` (358 行)
+  - 多语言支持: Java / Kotlin / Python / TS / JS / Go / Rust / C++ / 等
+  - 4 种提取模式: --file / --files / --method / --dir
+  - 智能方法提取 (花括号配对 + Python 缩进识别)
+  - 自动附带类上下文 (import / 字段 / 类签名) 让 Worker 更准确
+  - 目录递归扫描自动跳过 .git/node_modules/target/build/test 等
+- **`/bee-review` 新增 4 个参数**
+  - `--file <path>` 审查整个文件
+  - `--files <p1,p2>` 审查多个文件
+  - `--method <name>` 配合 --file 审查单个方法
+  - `--dir <path>` 递归审查目录 (默认上限 20 个文件)
+  - `--max-files <n>` 调整目录扫描上限
+- **`code-quality-review` 审查模式**
+  - 区别于传统 `change-review` (变更审查)
+  - 适用于审查现有代码质量, 不局限于 git 变更
+  - Worker prompt 自动附带模式说明
+
+#### 改进 (Changed)
+- **orchestrator** 增加 `input_type` / `review_mode` / `review_target` 字段到 meta.json
+- **bee-review.md** 命令支持 7 种输入源 (diff/revision/pr/file/files/method/dir/default-git-diff)
+
+#### 修复 (Fixed) - **重要 bug 修复**
+- **`call_opencode.sh` 完全重写** 修复 v1.0.0 起的 stdin 处理 bug
+  - 之前: bash heredoc 抢占 stdin 导致 python 收不到管道数据
+  - 现在: 改用临时文件传递 + python 多阶段 JSON 提取
+  - OpenCode 流式 JSON (lines) 现在能正确解析
+  - 兼容 ```json / ``` / 裸 JSON 三种返回格式
+- **真实工作验证**: 端到端测试通过 (DeepSeek-Flash 38s 完成方法审查, 检出 critical+major 问题)
+
+### 关键设计决策
+- ✅ 多语言提取用启发式正则 (而非 AST), 覆盖 80% 场景足够, 维护成本低
+- ✅ 方法提取附带类上下文, 避免单独方法上下文不足导致的误报
+- ✅ `code-quality-review` 模式让 Worker 知道审查的是完整代码非变更
+- ✅ stdin 用临时文件传递, 避免 shell 各种诡异的转义问题
+
 ## [1.1.0] - 2026-05-18
 
 ### ✨ 新增 - 环境自检体系
