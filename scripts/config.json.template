@@ -1,5 +1,5 @@
 {
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "BeeReview AI 蜂群代码 Review 系统配置",
   "workers": {
     "security": {
@@ -105,5 +105,13 @@
     "fallback_strategy": "claude-equivalent",
     "max_retries_before_fallback": 1,
     "log_fallback_events": true
+  },
+  "experience": {
+    "natural_language": true,
+    "fuzzy_matching": true,
+    "smart_defaults": true,
+    "confirmation": "smart",
+    "preference_learning": true,
+    "auto_confirm_threshold_usd": 0.1
   }
 }

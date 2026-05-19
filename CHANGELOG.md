@@ -7,6 +7,87 @@
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-05-19
+
+### 🎉 重大升级 - 自然语言交互 (易用性革命)
+
+#### 背景
+v1.5.x 之前用户必须记 7+ 个参数, 心智负担太大。
+v1.6 完成"自然语言优先 + 智能默认 + 反向确认 + 偏好学习"的体验大改造。
+
+#### 新增 (Added) - 6 大新模块
+
+1. **scripts/lib/intent_parser.py** (200 行) - 自然语言意图解析器
+   - 自动识别文件/方法/目录/PR/diff/revision 6 种 mode
+   - 修饰词识别: 快速/深度/只看安全/性能/内网/直接来 等
+   - 双轨入口: -- 开头走严格参数, 其他走自然语言
+
+2. **scripts/lib/smart_defaults.py** (361 行) - 智能默认引擎
+   - 按文件类型自动设置参数: Controller/Service/DAO/DTO/Util/Test/Config
+   - 隐私级别智能检测 (敏感关键字 → internal)
+   - 风险等级智能评估 (auth/payment → critical)
+   - 成本动态估算 + max_cost 自适应
+
+3. **scripts/lib/fuzzy_matcher.py** (208 行) - 模糊路径匹配
+   - 精确路径 → 文件名搜索 → 反问 三级匹配
+   - 类名模糊匹配 (基于内容搜索)
+   - 方法名模糊前缀 (refund → refund + refundPartial)
+
+4. **scripts/lib/confirmation.py** (150 行) - 反向确认面板
+   - ASCII art 美观面板
+   - Y/N/E (微调) /? (解释) 操作
+   - 智能跳过 (低成本/auto_confirm/no_confirm)
+
+5. **scripts/lib/preference_store.py** (271 行) - 偏好学习
+   - 持久化 ~/.bee-review/user-preferences.json
+   - 按文件类型/目录/全局三级学习
+   - 累计 3 次后开始应用偏好
+
+6. **docs/natural-language-examples.md** (245 行) - 30+ 自然语言示例
+
+#### 改进 (Changed)
+
+- **commands/bee-review.md 完全重写** - 双轨入口 (自然语言 + 老语法)
+- **skills/bee-review/SKILL.md 完全重写** - Layer 0 自动触发模式
+  - 用户说"看看 PhotoController.java"自动调 /bee-review (无需打 slash)
+- **agents/bee-orchestrator.md** - 加入 v1.6 plan.json 调用约定 + 偏好记录
+- **scripts/config.json.template** - 新增 experience 节, 用户可关闭各层
+
+#### 用户体验对比
+
+**v1.5 (旧)**:
+```
+/bee-review --file media-site/src/.../PhotoController.java --with-deps 1 \
+            --workers security,logic,maintainability,performance,adversary \
+            --skip-l5 --max-cost 0.5
+```
+
+**v1.6 (新)**:
+```
+/bee-review PhotoController.java
+# 系统自动:
+# - intent_parser: 识别为 file 模式
+# - fuzzy_matcher: 找到唯一文件路径
+# - smart_defaults: controller → deps=1, 全 worker, skip L5
+# - confirmation: 展示面板让用户 Y/N/E
+# - 执行后 preference_store 记录用户实际选择
+```
+
+### 关键设计决策
+
+- ✅ **自然语言优先**: 用户不需要学语法, 直接说人话
+- ✅ **保留参数式**: -- 开头走老语法, CI/CD 不受影响
+- ✅ **智能默认**: 按文件类型/路径自动配置, 不强迫用户决策
+- ✅ **反向确认**: 关键操作前展示, 防误操作 + 教学
+- ✅ **偏好学习**: 越用越懂用户, 自适应个人习惯
+- ✅ **隐私保护**: 只记参数不记代码, 用户可 reset
+
+### 兼容性
+
+- 100% 向后兼容: -- 开头的老语法仍工作
+- CI/CD 脚本无需修改
+- 老用户可在 config.experience 中关闭新层
+
 ## [1.5.0] - 2026-05-19
 
 ### ✨ 重大新增 - 依赖追踪 + HTML 报告 + ok_empty 智能识别

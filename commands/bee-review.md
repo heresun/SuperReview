@@ -1,214 +1,199 @@
 ---
-description: 启动 BeeReview AI 蜂群代码审查 (支持 diff/file/method/dir 多种输入)
-argument-hint: [--diff <f> | --file <f> | --files <list> | --method <name> | --dir <d> | --revision <r> | --pr <id>] [--skip-l5] [--workers <list>] [--privacy <level>]
+description: 🐝 启动 BeeReview AI 蜂群代码审查 (v1.6+ 支持自然语言, 无需记参数)
+argument-hint: <自然语言描述 或 文件路径 或 --legacy-args>
 ---
 
-# /bee-review - AI 蜂群代码 Review
+# /bee-review - AI 蜂群代码审查
 
-启动 BeeReview 跨厂商异构多模型代码审查系统。
+**v1.6+ 体验升级**: 不用记参数, 直接说人话!
 
-## 用户参数
+## 用法示例
 
-参数 (args): $ARGUMENTS
+```
+/bee-review PhotoController.java              # 审查文件
+/bee-review 看看 PaymentService.refund        # 审查方法
+/bee-review 审查 src/payment 目录              # 审查目录
+/bee-review 我刚改的代码                       # git diff HEAD
+/bee-review PR 123                            # 审查 PR
+/bee-review 快速看下 Util.java                 # 快速模式
+/bee-review 深度审查 OrderService.java         # 深度模式
+/bee-review Secrets.java 别外发                # 内网模式
+/bee-review 只看安全 Login.java                # 仅安全 worker
+/bee-review --file Foo.java --with-deps 2     # 兼容老语法
+```
 
 ## 你的任务
 
-你现在扮演 **BeeReview 启动器**。
+参数 (args): $ARGUMENTS
 
-### Step 0: 首次使用环境自检
+你是 BeeReview 启动器。按以下流程处理:
+
+### Step 0: 环境自检 (首次使用)
 
 ```bash
 BEE_ROOT="${CLAUDE_PLUGIN_ROOT:?CLAUDE_PLUGIN_ROOT not set}"
 HEALTH_MARKER="$HOME/.bee-review/.health-check-done"
 
-# 若用户未加 --skip-health-check 且 marker 不存在 → 自动跑 health-check
+# 首次使用自动跑 health-check
 if [[ ! -f "$HEALTH_MARKER" ]] && [[ "$ARGUMENTS" != *"--skip-health-check"* ]]; then
   bash "${BEE_ROOT}/scripts/lib/health-check.sh"
   HEALTH_EXIT=$?
   
-  # HEALTH_EXIT=1 必需缺失 → 阻止继续
-  # HEALTH_EXIT=2 可选缺失 → 询问降级 (自动加 --workers security,maintainability)
-  # HEALTH_EXIT=0 完全合规 → 写 marker, 继续
+  if [[ $HEALTH_EXIT -eq 1 ]]; then
+    # 必需缺失 → 阻止
+    echo "❌ 环境检查失败, 请先 /bee-doctor --fix"
+    exit 1
+  fi
 fi
 ```
 
-### Step 1: 解析输入源 (互斥, 选其一)
-
-支持 7 种输入源:
-
-| 参数 | 用途 | 示例 |
-|------|------|------|
-| `--diff <file>` | 本地 diff 文件 | `--diff /tmp/x.patch` |
-| `--revision <range>` | git revision 范围 | `--revision main..HEAD` |
-| `--pr <id>` | 远程 PR/MR | `--pr 123` |
-| `--file <path>` | **单个文件审查** ⭐ | `--file src/Foo.java` |
-| `--files <list>` | **多文件审查** ⭐ | `--files a.java,b.java` |
-| `--method <name>` | **单方法审查** ⭐ (配合 --file) | `--file Foo.java --method bar` |
-| `--dir <path>` | **目录递归审查** ⭐ | `--dir src/main/java/payment` |
-| (无参数) | `git diff HEAD` | 当前未提交变更 |
-
-### Step 2: 根据输入源生成 diff
-
-#### 2A. `--diff <file>` (原有逻辑)
-直接读取已有 patch 文件。
-
-#### 2B. `--revision <range>` 或 `--pr <id>` (原有逻辑)
-```bash
-git diff <range> > /tmp/bee-review-revision.patch
-# 或 gh pr diff <id> > /tmp/bee-review-pr.patch
-```
-
-#### 2C. `--file` / `--files` / `--method` / `--dir` (新增)
-
-**调用 extract.py 把代码包装为 diff 格式:**
+### Step 1: 双轨入口判断
 
 ```bash
-# 单文件 (推荐加 --with-deps 贯穿调用链)
-python3 "${BEE_ROOT}/scripts/lib/extract.py" \
-  --file "<file-path>" \
-  --with-deps "${WITH_DEPS:-0}" \
-  --max-deps-files "${MAX_DEPS_FILES:-15}" \
-  --output /tmp/bee-review-extracted.patch
-
-# 单方法 (含上下文)
-python3 "${BEE_ROOT}/scripts/lib/extract.py" \
-  --file "<file-path>" \
-  --method "<method-name>" \
-  --output /tmp/bee-review-extracted.patch
-
-# 多文件
-python3 "${BEE_ROOT}/scripts/lib/extract.py" \
-  --files "<f1>,<f2>,<f3>" \
-  --output /tmp/bee-review-extracted.patch
-
-# 目录扫描
-python3 "${BEE_ROOT}/scripts/lib/extract.py" \
-  --dir "<dir-path>" \
-  --max-files 20 \
-  --output /tmp/bee-review-extracted.patch
+if [[ "$ARGUMENTS" == --* ]]; then
+  ENTRY_MODE="legacy"     # 严格参数式 (向后兼容)
+else
+  ENTRY_MODE="natural"    # 自然语言模式 (v1.6 主路径)
+fi
 ```
 
-#### 2D. 默认 (无参数)
+### Step 2A: 自然语言路径
+
 ```bash
-git rev-parse --git-dir >/dev/null 2>&1 || {
-  echo "❌ 当前不在 git 仓库, 请 cd 到项目目录或用 --file/--dir 指定代码"
-  exit 1
-}
-git diff HEAD > /tmp/bee-review-current.patch
+# 调用 intent_parser.py 解析意图
+python3 "${BEE_ROOT}/scripts/lib/intent_parser.py" "$ARGUMENTS" > /tmp/bee-intent.json
+
+# 输出含: mode, target, params (来自修饰词), applied_modifiers
 ```
 
-### Step 3: 解析其他参数
+读取 `/tmp/bee-intent.json`, 提取:
+- `mode`: file / method / dir / diff / pr / revision / legacy
+- `target`: 原始目标字符串 (可能需要 fuzzy matching)
+- `params`: 修饰词带来的参数 (skip_l5, workers, privacy 等)
+- `extra`: 方法模式下的 class_name / method_name
 
-- `--workers <list>` - 仅启用指定 worker (逗号分隔)
-- `--privacy <level>` - public/internal/confidential
-- `--skip-l5` - 跳过 L5 第三方复审
-- `--max-cost <usd>` - 单次预算上限
-- `--skip-health-check` - 跳过 Step 0 (调试用)
-- `--dry-run` - 仅展示要做的步骤
-- `--max-files <n>` - 目录扫描最大文件数 (默认 20)
-- `--with-deps <n>` - **审查时自动追踪依赖** (深度, 默认 0=不追). 适合 --file/--method 模式贯穿调用链
-- `--max-deps-files <n>` - 依赖追踪最多收集多少文件 (默认 15)
+### Step 3: 模糊匹配 (mode = file/method/dir 时)
 
-### Step 4: 委派给 bee-orchestrator agent
+```bash
+# 文件路径不精确时调 fuzzy_matcher.py
+python3 "${BEE_ROOT}/scripts/lib/fuzzy_matcher.py" find-file "<target>" --cwd "$(pwd)" > /tmp/fuzzy.json
+```
 
-使用 Agent tool 调用 `bee-orchestrator`，传递:
-- 解析后的参数
-- 生成的 patch 文件路径
-- input_type (diff/revision/pr/file/files/method/dir)
+读取结果:
+- `count == 1`: 自动用此路径, 进入 Step 4
+- `count > 1`: **反问用户**展示候选列表, 让用户选
+- `count == 0`: 提示用户检查路径或换关键字
 
-如果 `bee-orchestrator` 未注册为 subagent_type，使用 `general-purpose` + `model=opus`，prompt 开头插入 bee-orchestrator agent 内容。
+### Step 4: 智能默认补全
 
-### Step 5: 等待编排完成，简要汇报
+```bash
+python3 "${BEE_ROOT}/scripts/lib/smart_defaults.py" \
+  --target "<resolved-path>" \
+  --mode "<mode>" > /tmp/bee-defaults.json
+```
+
+读取 defaults, 合并优先级:
+1. 用户在自然语言中明示的参数 (Step 2 的 params) [最高]
+2. smart_defaults.py 的智能默认 (已含用户偏好覆盖)
+3. config.json 兜底默认 [最低]
+
+合并后写入 `/tmp/bee-plan.json` (最终 plan)。
+
+### Step 5: 反向确认 (Layer 4)
+
+```bash
+# 先判断是否应该跳过确认
+SKIP=$(python3 "${BEE_ROOT}/scripts/lib/confirmation.py" should-skip --plan /tmp/bee-plan.json)
+SKIP_FLAG=$(echo "$SKIP" | python3 -c "import json,sys;print(json.load(sys.stdin)['skip'])")
+
+if [[ "$SKIP_FLAG" != "True" ]]; then
+  # 展示确认面板
+  python3 "${BEE_ROOT}/scripts/lib/confirmation.py" render --plan /tmp/bee-plan.json
+fi
+```
+
+**展示后等待用户回复**:
+- `Y` / `y` / `好` / `开始` → 进入 Step 6
+- `N` / `n` / `取消` / `算了` → 停止
+- `E` / `e` / `微调` → 进入交互式调整
+- `?` → 调用 `confirmation.py render --show-explain` 展示规则
+- 其他 → 询问澄清
+
+### Step 6: 委派给 bee-orchestrator
+
+```bash
+# 把 /tmp/bee-plan.json 传给 orchestrator
+```
+
+使用 Agent tool 调用:
+- subagent_type: bee-orchestrator (如已注册) 或 general-purpose
+- model: opus
+- prompt: 包含 plan 路径 + bee-orchestrator agent 内容
+
+### Step 7: 完成后记录偏好
+
+```bash
+# orchestrator 完成后, 用真实使用的参数记录到偏好库
+python3 "${BEE_ROOT}/scripts/lib/preference_store.py" learn \
+  --target "<final-target>" \
+  --params "<final-params-json>" \
+  --verdict "<final-verdict>"
+```
+
+### Step 8: 简要汇报
 
 - Run ID
-- 输入源类型与范围 (如 "审查了 PaymentService.processOrder 方法")
+- 解析后的目标 + 模式
 - 最终 verdict
-- must_fix / should_fix / consider 数量
-- 报告路径
-- 本次成本估算与延迟
+- HTML 报告路径 (用户浏览器打开)
+- 本次成本与延迟
+- 已记录到偏好库 (X 次累计)
 
-## 使用示例
+## Step 2B: 严格参数路径 (向后兼容)
 
-```bash
-# 审查未提交变更 (最常用)
-/bee-review
-
-# 审查整个文件
-/bee-review --file src/main/java/PaymentService.java
-
-# 审查单个方法 (含类上下文)
-/bee-review --file src/main/java/PaymentService.java --method processOrder
-
-# 审查多个文件
-/bee-review --files src/main/PaymentService.java,src/main/OrderService.java
-
-# 审查整个目录
-/bee-review --dir src/main/java/payment/
-
-# 🔥 审查 + 依赖追踪 (推荐, 贯穿调用链)
-/bee-review --file src/main/PaymentService.java --with-deps 1
-/bee-review --file PhotoController.java --method listV2 --with-deps 2
-
-# 审查 patch
-/bee-review --diff /tmp/colleague.patch
-
-# 审查 git 范围
-/bee-review --revision main..HEAD
-
-# 组合使用
-/bee-review --file PaymentService.java --workers security,logic --skip-l5
-```
-
-## 配置位置
-
-- 插件资源: `${CLAUDE_PLUGIN_ROOT}/`
-- 主配置模板: `${CLAUDE_PLUGIN_ROOT}/scripts/config.json.template`
-- 用户配置: `$HOME/.bee-review/config.json`
-- 运行结果: `$HOME/.bee-review/runs/<RUN_ID>/`
-
-## 严格要求
-
-- 你**只负责启动**编排器, 不要自己做代码审查
-- 你**不要**修改 `${CLAUDE_PLUGIN_ROOT}/` 下的插件文件
-- 首次使用必须先自检
-- `--file`/`--method`/`--dir` 时使用 `extract.py`, 不要自己实现提取逻辑
-- 输出末尾给用户清晰的报告路径
+如 `ENTRY_MODE=legacy`, 直接按老逻辑解析 `--xxx` 参数, 跳过 intent_parser, 直接 → Step 4 智能默认补全 → Step 5/6/7。
 
 ## 错误场景处理
 
 | 场景 | 处理 |
 |------|------|
-| CLAUDE_PLUGIN_ROOT 未设置 | 提示重新安装插件 |
-| health-check 必需缺失 | 阻止继续, 指引 /bee-doctor |
-| 当前不在 git 仓库 (默认模式) | 提示用 --file 或 --dir 指定 |
-| --file 文件不存在 | 报错并退出 |
-| --method 未找到方法 | 报错: "在 <file> 中未找到方法 <name>" |
-| --dir 是空目录 | 报错: "在 <dir> 未找到源文件" |
-| 多个互斥参数同时出现 | 报错: "--diff/--file/--dir 互斥" |
+| intent_parser 返回 mode=unknown | 询问用户具体审查什么 |
+| fuzzy_matcher count=0 | 提示用户检查路径或换关键字 |
+| fuzzy_matcher count>1 | 列出候选, 让用户选 |
+| 健康检查必需缺失 | 阻止, 指引 /bee-doctor --fix |
+| 当前不在 git 仓库 + 无 target | 提示 cd 或具体指定 |
+| 估算成本超 max_cost | 询问是否继续 |
 
-## 调用 orchestrator 的示例
+## 严格要求
+
+- ✅ 你**只负责启动**编排器, 不要自己做代码审查
+- ✅ 你**不要**修改 ${BEE_ROOT}/ 下的插件文件
+- ✅ 首次使用必须先自检
+- ✅ 自然语言模式必须经过 intent_parser → fuzzy_matcher → smart_defaults → confirmation 完整链路
+- ✅ 关键决策展示给用户 (除非显式 no_confirm)
+- ✅ 完成后记录偏好
+
+## 输出格式
 
 ```
-使用 Agent tool:
-  subagent_type: general-purpose
-  model: opus
-  prompt: """
-[bee-orchestrator agent 内容]
+🐝 BeeReview 启动 (v1.6.0)
 
----
+【解析】
+  原始输入: <user input>
+  识别模式: <mode>
+  解析目标: <target>
+  应用修饰: <modifiers>
 
-# 本次调用参数
-$ARGUMENTS
+【确认】(如有)
+  [展示 confirmation panel]
 
-# 已生成的 patch 文件
-/tmp/bee-review-extracted.patch  (或对应路径)
+【执行】
+  Run ID: <RUN_ID>
+  ... [orchestrator output] ...
 
-# input_type
-file | files | method | dir | diff | revision | pr | default-git-diff
-
-请按 bee-orchestrator agent 定义的流程完成 BeeReview 全链路任务。
-注意: 如果 input_type 是 file/method/dir, meta.json 中应标记此信息,
-让 Worker 了解这不是"变更审查"而是"代码质量审查"。
-完成后简要汇报。
-"""
+【完成】
+  Verdict: <verdict>
+  报告: <run_dir>/report/final.html (用浏览器打开)
+  耗时: <s>s · 成本: ~$<usd>
+  已学习偏好 (累计 <N> 次)
 ```
