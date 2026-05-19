@@ -150,17 +150,54 @@ try:
 except Exception:
     print(0)
 ")
-  if [[ "$FINDING_COUNT" -eq 0 ]]; then
-    # ok_empty: 调用成功但 LLM 没产生 finding
-    # 可能原因: 1) LLM 觉得代码没问题  2) 限流/quota 导致空响应  3) prompt 没传到位
-    DIAGNOSTIC="LLM 返回有效 JSON 但 findings 为空。可能原因: (1)模型认为代码无问题 (2)模型限流/quota 不足 (3)prompt 格式问题。文本响应长度: $(wc -c < $TEXT_FILE 2>/dev/null || echo 0) 字符"
+  # v1.5: 额外检查 input_tokens 异常 (opencode caching bug 时 input 会很小)
+  TOKEN_INFO=$(python3 -c "
+import json, sys
+try:
+    with open('$RAW_FILE') as f:
+        last_step_finish = None
+        for line in f:
+            try:
+                obj = json.loads(line.strip())
+                if obj.get('type') == 'step_finish':
+                    last_step_finish = obj
+            except: continue
+    if last_step_finish:
+        tokens = last_step_finish.get('part', {}).get('tokens', {})
+        print(f"{tokens.get('input', 0)},{tokens.get('output', 0)},{tokens.get('cache', {}).get('write', 0)}")
+    else:
+        print('0,0,0')
+except:
+    print('0,0,0')
+" 2>/dev/null || echo "0,0,0")
+  INPUT_TOK=$(echo "$TOKEN_INFO" | cut -d, -f1)
+  OUTPUT_TOK=$(echo "$TOKEN_INFO" | cut -d, -f2)
+  CACHE_TOK=$(echo "$TOKEN_INFO" | cut -d, -f3)
+  PROMPT_LEN=$(wc -c < "$PROMPT_FILE" 2>/dev/null || echo 0)
+
+  # 异常判定: prompt 很长 (>2000 字) 但 input_tokens 极小 (<100) 且 cache_write 大
+  # → opencode 把 prompt 全缓存了但没传给 LLM, 视为 ok_empty
+  PROMPT_NOT_DELIVERED=0
+  if [[ "$PROMPT_LEN" -gt 2000 ]] && [[ "$INPUT_TOK" -lt 100 ]] && [[ "$CACHE_TOK" -gt 1000 ]]; then
+    PROMPT_NOT_DELIVERED=1
+  fi
+
+  if [[ "$FINDING_COUNT" -eq 0 ]] || [[ "$PROMPT_NOT_DELIVERED" -eq 1 ]]; then
+    # ok_empty: 调用成功但 review 实际没起作用
+    TEXT_LEN=$(wc -c < "$TEXT_FILE" 2>/dev/null || echo 0)
+    if [[ "$PROMPT_NOT_DELIVERED" -eq 1 ]]; then
+      DIAGNOSTIC="opencode 把 prompt 全部缓存了, 但没传给 LLM (prompt=${PROMPT_LEN} 字符, input_tokens=${INPUT_TOK}, cache_write=${CACHE_TOK}). 可能是 free 模型限流或 opencode caching bug. 已触发降级到 Claude."
+      echo "[WARN] $WORKER_ID prompt 未传到 LLM! input=${INPUT_TOK}, cache=${CACHE_TOK} - 触发降级" >&2
+    else
+      DIAGNOSTIC="LLM 返回有效 JSON 但 findings 为空。tokens: input=${INPUT_TOK}/output=${OUTPUT_TOK}. 文本响应长度: ${TEXT_LEN} 字符。可能原因: 模型认为代码无问题/限流/prompt 格式问题"
+      echo "[WARN] $WORKER_ID ok 但 findings 空 (${LATENCY}s, tokens i=${INPUT_TOK}/o=${OUTPUT_TOK})" >&2
+    fi
     emit_response "ok_empty" "$DIAGNOSTIC" > "$OUTPUT_FILE"
-    echo "[WARN] $WORKER_ID ok 但 findings 空 (${LATENCY}s) - 看 ${OUTPUT_FILE%.json}.text 看 LLM 实际响应" >&2
-    # 保留 text 文件供诊断
-    rm -f "$RAW_FILE" "$PARSED_FILE"
+    # 保留 text/raw 文件供诊断
+    rm -f "$PARSED_FILE"
   else
     emit_response "ok" "" > "$OUTPUT_FILE"
     rm -f "$RAW_FILE" "$TEXT_FILE" "$PARSED_FILE"
-    echo "[OK] $WORKER_ID done (${LATENCY}s, $FINDING_COUNT findings)"
+    echo "[OK] $WORKER_ID done (${LATENCY}s, $FINDING_COUNT findings, tokens i=${INPUT_TOK}/o=${OUTPUT_TOK})"
   fi
 fi

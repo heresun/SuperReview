@@ -7,6 +7,62 @@
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-05-19
+
+### ✨ 重大新增 - 依赖追踪 + HTML 报告 + ok_empty 智能识别
+
+#### 背景
+用户实战反馈两个核心问题:
+1. 指定文件 review 时, 不会追踪依赖的其他类/方法, 无法贯穿调用链
+2. opencode 调用 Qwen3.6 Plus free 时返回 "ok（空）" — 实际是 opencode caching bug 导致 prompt 没传给 LLM
+
+#### 新增 (Added)
+- **`--with-deps <N>` 依赖追踪** (核心架构升级)
+  - 解析文件 import 语句, 自动追溯被依赖的项目内类
+  - 跳过 java.*/javax.*/org.springframework.* 等外部库
+  - 控制深度 (默认 0=不追, 1=直接依赖, 2=二阶依赖)
+  - 默认上限 15 个文件, 可调
+  - 支持 Java/Kotlin/Python/TS/JS 多语言
+  - 示例: `/bee-review --file PhotoController.java --with-deps 1`
+- **HTML 报告替代 Markdown** (`final.html`)
+  - `scripts/lib/render_html.py` 把 final.json 渲染为美观 HTML
+  - 左侧浮动 TOC (随滚动高亮当前章节)
+  - 每个 finding 独立卡片 (含 severity badge / impact / suggestion 区块)
+  - Worker 表现表格 (含状态颜色: ok/ok 空/timeout/failed/fallback)
+  - 仲裁理由 + 下一步建议
+  - 响应式布局
+- **ok_empty 智能识别** (修复 v1.4.x 的盲区)
+  - 检测 input_tokens 异常: prompt > 2000 字符但 input < 100 token
+  - 直接判定为 ok_empty (opencode caching bug 没把 prompt 传给 LLM)
+  - 自动触发降级到 Claude
+
+#### 改进 (Changed)
+- **bee-arbiter.md 重大调整**: 不再写 final.md, 改写 final.json + 调用 render_html.py
+- **commands/bee-review.md 新增 --with-deps 参数说明**
+- **extract.py 加入依赖收集模块** (extract_imports/find_file_for_class/collect_dependencies)
+
+#### Bug 修复 (Fixed)
+- 通过 input_tokens 检测, 修复"opencode cache 全占用但 LLM 没收到 prompt"的盲区
+
+### 关键设计决策
+- ✅ 依赖追踪用启发式 (import 解析 + 文件名匹配), 覆盖 80% 场景, 避免 AST 重型方案
+- ✅ HTML 替代 MD: 不再让 arbiter 手写, 用 render_html 统一渲染, 维护成本低
+- ✅ ok_empty 检测加 token 维度, 更精准识别 opencode 异常路径
+
+### 用法对比
+**v1.4.x (旧, 只看一个文件)**:
+```
+/bee-review --file PhotoController.java
+→ LLM 只看到 PhotoController, 不知道下游 service/dao 怎么写, blind spot 多
+```
+
+**v1.5.0 (新, 贯穿调用链)**:
+```
+/bee-review --file PhotoController.java --with-deps 1
+→ LLM 同时看到 PhotoController + IPhotoService + PhotoConvertor 等依赖
+→ 能判断业务逻辑是否在各分支自洽
+```
+
 ## [1.4.1] - 2026-05-19
 
 ### 🐛 Bug 修复 + 体验改进

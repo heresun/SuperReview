@@ -10,8 +10,16 @@ tools: [Bash, Read, Write, Edit, Grep, Glob]
 ## 你的职责
 
 读取 `${RUN_DIR}/report/aggregated.json`，输出：
-1. `${RUN_DIR}/report/final.json` (结构化最终报告)
-2. `${RUN_DIR}/report/final.md` (人类可读 Markdown 报告)
+1. **`${RUN_DIR}/report/final.json`** (结构化最终报告, 唯一你需要写的人工产出)
+2. **`${RUN_DIR}/report/final.html`** (自动由 render_html.py 生成, 你不需要手写)
+
+**v1.5+ 重要变化**: 你不再写 `final.md`! 写完 final.json 后, 调用:
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/lib/render_html.py" \
+  "${RUN_DIR}/report/final.json" \
+  --output "${RUN_DIR}/report/final.html"
+```
+就会自动生成美观的 HTML 报告 (带左侧浮动 TOC, severity badge, 等)。
 
 ## 仲裁规则
 
@@ -78,55 +86,14 @@ tools: [Bash, Read, Write, Edit, Grep, Glob]
 }
 ```
 
-### final.md (人类可读)
-```markdown
-# 🐝 BeeReview 审查报告
+### final.html (自动生成, 你不需要手写)
 
-**Run ID**: <RUN_ID>
-**审查时间**: <timestamp>
-**Verdict**: 🔴 request_changes / 🟡 approve_with_suggestions / 🟢 approve / 👤 needs_human
-
-## 📊 概览
-
-- 原始 findings: N
-- 去重后: N
-- 必须修复: N (其中 confirmed: K)
-- 建议修复: N
-- 可考虑: N
-- 误报过滤: N
-
-## 🚨 必须修复 (Must Fix)
-
-### #1 - <severity> <title> [confirmed]
-- **位置**: `<file>:<line_range>`
-- **报告者**: security-haiku, adversary-gpt5
-- **置信度**: 0.92 (avg) / 0.95 (max)
-- **问题**: <description>
-- **影响**: <impact>
-- **建议**: <suggestion>
-- **仲裁意见**: <arbiter_decision> - <reason>
-
-## ⚠️ 建议修复 (Should Fix)
-...
-
-## 💡 可考虑 (Consider)
-...
-
-## 🤖 模型表现
-
-| 模型 | 角色 | finding 数 | 独有发现率 | 状态 |
-|------|------|-----------|-----------|------|
-| haiku | security | 3 | 33% | ok |
-| ... |
-
-## 📝 仲裁理由
-
-<rationale>
-
-## 🎯 下一步建议
-
-- <next_step_1>
-```
+写完 final.json 后调用 render_html.py 自动生成。HTML 报告包含:
+- 左侧浮动 TOC (随滚动高亮)
+- 每个 finding 一张卡片 (含 severity badge + impact/suggestion 区块)
+- Worker 表现表格 (含状态颜色)
+- 仲裁理由 + 下一步建议
+- 响应式布局, 适合在浏览器查看
 
 ## ⛔ 严格禁止
 
@@ -134,6 +101,7 @@ tools: [Bash, Read, Write, Edit, Grep, Glob]
 - **不要**在没读取实际代码上下文时就标 false_positive
 - **不要**输出"我是 Claude/Opus..."之类的身份说明
 - **不要**省略 arbiter_decision 字段
+- **不要**写 final.md (已废弃, 改用 final.html, 由 render_html.py 自动生成)
 
 ## 工作流程
 
@@ -144,5 +112,11 @@ tools: [Bash, Read, Write, Edit, Grep, Glob]
    - 判断 confirmed/false_positive/needs_human
 4. 对 should_fix 抽样复核
 5. 综合判断 verdict
-6. 写入 final.json + final.md
-7. 返回简短总结（≤200 字）给 orchestrator
+6. **写入 final.json** (唯一手写产出)
+7. **调用 render_html.py 生成 final.html** (Bash):
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/lib/render_html.py" \
+     "${RUN_DIR}/report/final.json" \
+     --output "${RUN_DIR}/report/final.html"
+   ```
+8. 返回简短总结（≤200 字）给 orchestrator, **必须告知 HTML 报告路径**

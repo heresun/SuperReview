@@ -227,6 +227,149 @@ def extract_class_context(content: str, lang: str) -> str:
 # diff 包装
 # ─────────────────────────────────────────────────────────────
 
+
+# ─────────────────────────────────────────────────────────────
+# 依赖追踪 (--with-deps)
+# ─────────────────────────────────────────────────────────────
+
+# 跳过的 import 前缀 (外部库)
+EXTERNAL_IMPORT_PREFIXES = {
+    "java.", "javax.", "jakarta.", "org.springframework.", "org.apache.",
+    "org.junit.", "org.mockito.", "org.slf4j.", "org.hibernate.",
+    "com.fasterxml.", "com.google.", "io.swagger.", "lombok.",
+    "com.alibaba.fastjson", "com.baomidou", "org.mybatis",
+    "kotlin.", "scala.", "android.",
+    "react", "vue", "lodash", "axios", "express",
+    "@types/", "@nestjs/", "@angular/",
+}
+
+
+def extract_imports(content: str, lang: str) -> list[str]:
+    """从源文件提取 import 的类名 (项目内的)"""
+    imports = []
+    if lang in ("java", "kotlin"):
+        # import com.example.Foo;
+        # import com.example.foo.*;
+        for m in re.finditer(r"^\s*import\s+(?:static\s+)?([\w\.]+)(?:\.\*)?\s*;", content, re.MULTILINE):
+            imp = m.group(1)
+            # 跳过外部库
+            if any(imp.startswith(prefix) for prefix in EXTERNAL_IMPORT_PREFIXES):
+                continue
+            imports.append(imp)
+    elif lang in ("typescript", "javascript"):
+        # import { Foo } from "./foo"  
+        # import Foo from "@/foo"
+        for m in re.finditer(r"""(?:import|from)\s+(?:['"]([^'"]+)['"])""", content):
+            path = m.group(1)
+            if path.startswith(".") or path.startswith("@/") or path.startswith("~/"):
+                imports.append(path)
+    elif lang == "python":
+        # from foo import bar
+        # import foo
+        for m in re.finditer(r"^\s*(?:from\s+(\S+)|import\s+(\S+))", content, re.MULTILINE):
+            mod = m.group(1) or m.group(2)
+            # 跳过标准库 (简化判断)
+            if mod in {"os", "sys", "json", "re", "pathlib", "typing", "datetime", "collections", "itertools"}:
+                continue
+            imports.append(mod)
+    return imports
+
+
+def find_file_for_class(project_root: Path, fqn: str, lang: str) -> Optional[Path]:
+    """在项目内查找类对应的文件"""
+    if lang in ("java", "kotlin"):
+        # com.example.Foo → Foo.java / Foo.kt
+        cls_name = fqn.split(".")[-1]
+        # 转换包路径 com/example/Foo
+        pkg_path = fqn.replace(".", "/")
+        # 候选路径
+        candidates = [
+            project_root / f"{pkg_path}.java",
+            project_root / f"{pkg_path}.kt",
+            project_root / "src/main/java" / f"{pkg_path}.java",
+            project_root / "src/main/kotlin" / f"{pkg_path}.kt",
+        ]
+        for c in candidates:
+            if c.exists() and c.is_file():
+                return c
+        # rglob fallback
+        for ext in [".java", ".kt"]:
+            for found in project_root.rglob(f"{cls_name}{ext}"):
+                # 校验包名是否匹配
+                try:
+                    content = found.read_text(encoding="utf-8", errors="replace")
+                    pkg = fqn.rsplit(".", 1)[0] if "." in fqn else ""
+                    if pkg and f"package {pkg};" in content:
+                        return found
+                except Exception:
+                    pass
+        return None
+    elif lang in ("typescript", "javascript"):
+        # 相对路径解析
+        return None  # 简化, 不深入实现
+    elif lang == "python":
+        # foo.bar → foo/bar.py
+        path_parts = fqn.split(".")
+        candidates = [
+            project_root / f"{'/'.join(path_parts)}.py",
+            project_root / f"{'/'.join(path_parts)}/__init__.py",
+        ]
+        for c in candidates:
+            if c.exists() and c.is_file():
+                return c
+        return None
+    return None
+
+
+def detect_project_root(file_path: Path) -> Path:
+    """向上找 .git 或 pom.xml/package.json/build.gradle 等"""
+    current = file_path.resolve().parent
+    while current != current.parent:
+        for marker in [".git", "pom.xml", "package.json", "build.gradle", "build.gradle.kts", "pyproject.toml", "Cargo.toml"]:
+            if (current / marker).exists():
+                return current
+        current = current.parent
+    return file_path.parent  # fallback
+
+
+def collect_dependencies(seed_file: Path, depth: int = 1, max_files: int = 15, lang: Optional[str] = None) -> list[Path]:
+    """递归收集依赖文件 (BFS)"""
+    if depth <= 0:
+        return []
+
+    project_root = detect_project_root(seed_file)
+    lang = lang or detect_language(seed_file)
+
+    collected: list[Path] = []
+    seen: set[Path] = {seed_file.resolve()}
+    queue: list[tuple[Path, int]] = [(seed_file, 0)]
+
+    while queue and len(collected) < max_files:
+        current_file, current_depth = queue.pop(0)
+        if current_depth >= depth:
+            continue
+
+        try:
+            content = current_file.read_text(encoding="utf-8", errors="replace")
+        except Exception:
+            continue
+
+        cur_lang = detect_language(current_file)
+        imports = extract_imports(content, cur_lang)
+
+        for imp in imports:
+            dep_file = find_file_for_class(project_root, imp, cur_lang)
+            if dep_file and dep_file.resolve() not in seen:
+                seen.add(dep_file.resolve())
+                collected.append(dep_file)
+                queue.append((dep_file, current_depth + 1))
+                if len(collected) >= max_files:
+                    break
+
+    return collected
+
+
+
 def wrap_as_code(file_path: str, content: str, header_comment: str = "", language: str = "") -> str:
     """把代码内容包装为'代码审查输入'格式 (非 diff, 带行号 + 文件元数据)"""
     lines = content.split("\n")
@@ -314,6 +457,10 @@ def main():
                         help="提取方法时附带类上下文 (默认 True)")
     parser.add_argument("--format", choices=["code", "diff"], default="code",
                         help="输出格式: code (代码审查, 带行号, 默认) / diff (变更审查, unified diff)")
+    parser.add_argument("--with-deps", type=int, default=0, metavar="N",
+                        help="依赖追踪深度 (默认 0=不追踪, 1=直接依赖, 2=二阶依赖等). 仅 --file/--method 模式生效")
+    parser.add_argument("--max-deps-files", type=int, default=15,
+                        help="依赖追踪最多收集多少额外文件 (默认 15)")
     args = parser.parse_args()
 
     # 校验参数互斥
@@ -336,6 +483,16 @@ def main():
         lang = detect_language(args.file)
 
         wrap_fn = wrap_as_code if args.format == "code" else wrap_as_diff
+
+        # v1.5: 依赖追踪
+        dep_files: list[Path] = []
+        if args.with_deps > 0:
+            print(f"[INFO] 追踪依赖 (深度={args.with_deps}, 上限={args.max_deps_files} 个文件)...", file=sys.stderr)
+            dep_files = collect_dependencies(args.file, depth=args.with_deps, max_files=args.max_deps_files, lang=lang)
+            print(f"[INFO] 找到 {len(dep_files)} 个依赖文件", file=sys.stderr)
+            for d in dep_files:
+                print(f"  + {d}", file=sys.stderr)
+
         if args.method:
             # 方法模式
             result = extract_method(content, args.method, lang)
@@ -354,6 +511,15 @@ def main():
         else:
             # 完整文件模式
             diff_blocks.append(wrap_fn(str(args.file), content))
+
+        # 追加依赖文件
+        for dep in dep_files:
+            try:
+                dep_content = dep.read_text(encoding="utf-8", errors="replace")
+                dep_header = f"依赖关系: 被主审查文件 {args.file.name} 引用 (深度 {args.with_deps})"
+                diff_blocks.append(wrap_fn(str(dep), dep_content, header_comment=dep_header))
+            except Exception as e:
+                print(f"  [WARN] 跳过依赖文件 {dep}: {e}", file=sys.stderr)
 
     # 处理 --files
     elif args.files:

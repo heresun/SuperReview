@@ -63,9 +63,11 @@ git diff <range> > /tmp/bee-review-revision.patch
 **调用 extract.py 把代码包装为 diff 格式:**
 
 ```bash
-# 单文件
+# 单文件 (推荐加 --with-deps 贯穿调用链)
 python3 "${BEE_ROOT}/scripts/lib/extract.py" \
   --file "<file-path>" \
+  --with-deps "${WITH_DEPS:-0}" \
+  --max-deps-files "${MAX_DEPS_FILES:-15}" \
   --output /tmp/bee-review-extracted.patch
 
 # 单方法 (含上下文)
@@ -104,6 +106,8 @@ git diff HEAD > /tmp/bee-review-current.patch
 - `--skip-health-check` - 跳过 Step 0 (调试用)
 - `--dry-run` - 仅展示要做的步骤
 - `--max-files <n>` - 目录扫描最大文件数 (默认 20)
+- `--with-deps <n>` - **审查时自动追踪依赖** (深度, 默认 0=不追). 适合 --file/--method 模式贯穿调用链
+- `--max-deps-files <n>` - 依赖追踪最多收集多少文件 (默认 15)
 
 ### Step 4: 委派给 bee-orchestrator agent
 
@@ -140,6 +144,10 @@ git diff HEAD > /tmp/bee-review-current.patch
 
 # 审查整个目录
 /bee-review --dir src/main/java/payment/
+
+# 🔥 审查 + 依赖追踪 (推荐, 贯穿调用链)
+/bee-review --file src/main/PaymentService.java --with-deps 1
+/bee-review --file PhotoController.java --method listV2 --with-deps 2
 
 # 审查 patch
 /bee-review --diff /tmp/colleague.patch

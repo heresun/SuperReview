@@ -1,5 +1,5 @@
 {
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "BeeReview AI 蜂群代码 Review 系统配置",
   "workers": {
     "security": {
