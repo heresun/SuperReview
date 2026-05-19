@@ -75,14 +75,22 @@ MARKER
       (
         "$LIB_DIR/call_opencode.sh" "$model" "$PROMPT_FILE" "$OUTPUT_FILE" "$timeout"
         EXIT=$?
-        if [[ $EXIT -ne 0 ]]; then
+        # 检查输出文件的 status, ok_empty 也应触发降级
+        STATUS=$(python3 -c "
+import json
+try:
+    print(json.load(open('$OUTPUT_FILE')).get('status', 'unknown'))
+except:
+    print('unknown')
+" 2>/dev/null || echo "unknown")
+        if [[ $EXIT -ne 0 ]] || [[ "$STATUS" == "ok_empty" ]] || [[ "$STATUS" == "timeout" ]] || [[ "$STATUS" == "parse_failed" ]] || [[ "$STATUS" == "failed" ]]; then
           # 失败 → 写 fallback marker, 让 orchestrator 用 CC 接管
           cat > "$RUN_DIR/findings/_fallback-needed-${role}.json" <<RT_MARKER
 {
   "role": "$role",
   "original_tool": "$tool",
   "original_model": "$model",
-  "fallback_reason": "运行时失败 (exit=$EXIT, 见 ${OUTPUT_FILE%.json}.log)",
+  "fallback_reason": "运行时失败 (exit=$EXIT, status=$STATUS, 见 ${OUTPUT_FILE%.json}.log)",
   "prompt_file": "$PROMPT_FILE",
   "output_file": "$OUTPUT_FILE",
   "marked_by": "dispatcher-runtime",
@@ -101,13 +109,20 @@ RT_MARKER
       (
         "$LIB_DIR/call_codex.sh" "$model" "$PROMPT_FILE" "$OUTPUT_FILE" "$timeout"
         EXIT=$?
-        if [[ $EXIT -ne 0 ]]; then
+        STATUS=$(python3 -c "
+import json
+try:
+    print(json.load(open('$OUTPUT_FILE')).get('status', 'unknown'))
+except:
+    print('unknown')
+" 2>/dev/null || echo "unknown")
+        if [[ $EXIT -ne 0 ]] || [[ "$STATUS" == "ok_empty" ]] || [[ "$STATUS" == "timeout" ]] || [[ "$STATUS" == "parse_failed" ]] || [[ "$STATUS" == "failed" ]]; then
           cat > "$RUN_DIR/findings/_fallback-needed-${role}.json" <<RT_MARKER
 {
   "role": "$role",
   "original_tool": "$tool",
   "original_model": "$model",
-  "fallback_reason": "运行时失败 (exit=$EXIT, 见 ${OUTPUT_FILE%.json}.log)",
+  "fallback_reason": "运行时失败 (exit=$EXIT, status=$STATUS, 见 ${OUTPUT_FILE%.json}.log)",
   "prompt_file": "$PROMPT_FILE",
   "output_file": "$OUTPUT_FILE",
   "marked_by": "dispatcher-runtime",

@@ -105,6 +105,10 @@ for role, worker in cfg.get("workers", {}).items():
         elif not oc_authed:
             use_fallback = True
             fallback_reason = "opencode 未登录任何 provider (opencode auth login)"
+        # free 模型限流提醒 (不强制降级, 但记录)
+        if "free" in model.lower() and not use_fallback:
+            # 记录警告但仍然尝试
+            worker["free_model_warning"] = "免费模型可能限流 / 配额不足, 失败时会自动降级到 Claude Sonnet"
     elif tool == "codex":
         if not has_codex:
             use_fallback = True

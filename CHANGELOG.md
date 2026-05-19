@@ -7,6 +7,36 @@
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-05-19
+
+### 🐛 Bug 修复 + 体验改进
+
+#### 修复 (Fixed)
+- **DeepSeek-V4 Pro 超时**: 实测 Pro 模型对长 prompt 推理时间 ≥ 240s
+  - logic worker timeout: 120s → 360s
+  - performance worker: 120s → 240s
+  - adversary worker:   120s → 240s
+  - 整轮预算: 180s → 480s
+- **`ok-empty` 状态明确化**: 之前 worker 返回 ok 但 findings 为空时无法区分原因
+  - 新增 `ok_empty` 状态 (区别于 `ok`)
+  - 附带诊断信息: 模型/限流/prompt 问题
+  - 保留 .text 文件供用户检查 LLM 实际响应
+- **`ok_empty` 自动触发降级**: dispatcher 检测到 ok_empty 状态后, 写 fallback marker
+  - 即使外部 CLI exit 0, 只要 findings 空也会用 Claude 替代
+
+#### 改进 (Changed)
+- **call_codex.sh 完全重写**: 复用 call_opencode.sh 的健壮架构
+  - 修复早期版本的 stdin 抢占 bug
+  - 加入 ok_empty 诊断 + 多阶段 JSON 提取
+  - 加入 raw/text/parsed 文件保留供调试
+- **probe.sh free 模型提醒**: 检测到 "*-free" 模型时记录限流提醒
+- **fallback_reason 信息增强**: 包含具体的 status (timeout/parse_failed/ok_empty)
+
+### 关键设计决策
+- ✅ timeout 改大但 dispatcher 检测 status, **timeout 立即触发降级**而非死等
+- ✅ ok_empty 视为失败 (review 失败 = 没产生 finding), 触发降级
+- ✅ 保留 .text 文件让用户能看到 LLM 实际响应, 方便诊断
+
 ## [1.4.0] - 2026-05-19
 
 ### 🛡 新增 - 智能降级 (Fallback) 策略

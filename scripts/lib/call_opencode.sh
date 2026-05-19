@@ -141,7 +141,26 @@ elif [[ $PARSE_EXIT -ne 0 ]]; then
   echo "[WARN] $WORKER_ID JSON parse failed (raw=$RAW_FILE)" >&2
   exit 2
 else
-  emit_response "ok" "" > "$OUTPUT_FILE"
-  rm -f "$RAW_FILE" "$TEXT_FILE" "$PARSED_FILE"
-  echo "[OK] $WORKER_ID done (${LATENCY}s)"
+  # 检查 findings 是否为空 → 输出更详细的 ok_empty 诊断
+  FINDING_COUNT=$(python3 -c "
+import json, os
+try:
+    d = json.load(open('$PARSED_FILE'))
+    print(len(d.get('findings', [])))
+except Exception:
+    print(0)
+")
+  if [[ "$FINDING_COUNT" -eq 0 ]]; then
+    # ok_empty: 调用成功但 LLM 没产生 finding
+    # 可能原因: 1) LLM 觉得代码没问题  2) 限流/quota 导致空响应  3) prompt 没传到位
+    DIAGNOSTIC="LLM 返回有效 JSON 但 findings 为空。可能原因: (1)模型认为代码无问题 (2)模型限流/quota 不足 (3)prompt 格式问题。文本响应长度: $(wc -c < $TEXT_FILE 2>/dev/null || echo 0) 字符"
+    emit_response "ok_empty" "$DIAGNOSTIC" > "$OUTPUT_FILE"
+    echo "[WARN] $WORKER_ID ok 但 findings 空 (${LATENCY}s) - 看 ${OUTPUT_FILE%.json}.text 看 LLM 实际响应" >&2
+    # 保留 text 文件供诊断
+    rm -f "$RAW_FILE" "$PARSED_FILE"
+  else
+    emit_response "ok" "" > "$OUTPUT_FILE"
+    rm -f "$RAW_FILE" "$TEXT_FILE" "$PARSED_FILE"
+    echo "[OK] $WORKER_ID done (${LATENCY}s, $FINDING_COUNT findings)"
+  fi
 fi
