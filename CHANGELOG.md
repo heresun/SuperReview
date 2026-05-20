@@ -7,6 +7,57 @@
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-05-20
+
+### ✨ 新增 - Worker 可用性主动检测
+
+#### 新增 (Added)
+- **`scripts/lib/worker_check.py`** (425 行) - Worker 可用性实测脚本
+  - 检测 5 个 worker 在非降级模式下的实际可用性
+  - 检查 CLI 工具安装 + 认证 + 模型 ping
+  - 智能识别 ok_empty 假可用 (input/cache token 异常)
+  - 6 种状态: ok / ok_quick / ok_empty / unauthed / not_installed / timeout / error
+  - 输出格式: 人类可读 ASCII 表格 + JSON (供机器)
+- **`commands/bee-workers.md`** - 新增 `/bee-workers` slash command
+  - `/bee-workers` 完整 ping 检测 (推荐)
+  - `/bee-workers --quick` 快速检测 (不 ping)
+  - `/bee-workers --json` 机器可读
+  - `/bee-workers --worker <name>` 单 worker 检测
+
+#### 设计要点
+- ✅ ok_empty 智能识别: input < 50 + cache_write > 1000 + 无文本 → 标记假可用
+- ✅ 给用户具体修复建议 (npm install / opencode auth login / codex login)
+- ✅ 即使有降级, 提示用户"5 个 worker 维度永远齐全 ✅"
+- ✅ 不重复实现检测逻辑 (slash command 直接调脚本)
+
+#### 使用场景
+| 场景 | 推荐 |
+|------|------|
+| 第一次安装 BeeReview | `/bee-workers` 确认环境 |
+| 怀疑某个 worker 总是降级 | `/bee-workers --worker performance` |
+| 快速看状态 (不等 ping) | `/bee-workers --quick` |
+| CI / 监控对接 | `/bee-workers --json` |
+
+#### 实测效果示例
+
+```
+╔══════════════════════════════════════════════════════════╗
+║  🐝  BeeReview Worker 可用性检测                          ║
+╠══════════════════════════════════════════════════════════╣
+║                                                          ║
+║  环境:  opencode ✅  codex ✅  oc_auth ✅  cx_auth ✅      ║
+║                                                          ║
+║  🛡 security      cc-agent/haiku         ✅ 可用    -      ║
+║  🧹 maintainability cc-agent/sonnet      ✅ 可用    -      ║
+║  🧠 logic         opencode/deepseek-v4-pro ✅ 可用  3.3s   ║
+║  ⚡ performance   opencode/qwen3.6-plus-free ✅ 可用 5.1s ║
+║  😈 adversary     codex/gpt-5            🔒 未登录  26.6s  ║
+║                                                          ║
+║  📊 4/5 原生可用 · 1/5 将降级 (用 Claude 替代)            ║
+║  🛠 修复: codex login                                    ║
+╚══════════════════════════════════════════════════════════╝
+```
+
 ## [1.6.2] - 2026-05-20
 
 ### 🧹 简化 - 移除预算硬上限
