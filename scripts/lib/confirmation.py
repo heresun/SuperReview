@@ -64,7 +64,7 @@ def render(plan: dict, show_explain: bool = False) -> str:
     lines.append(f"  🔒 隐私级别:  {privacy}")
     lines.append(f"  🚥 风险等级:  {risk_level}")
     lines.append(f"  ⚖  L5 复审:   {'跳过' if skip_l5 else '✓ 启用'}")
-    lines.append(f"  💰 成本预估:  ~${estimated_cost:.2f} / 上限 ${max_cost:.2f}")
+    lines.append(f"  💰 成本预估:  ~${estimated_cost:.2f} (仅供参考, 无硬上限)")
     lines.append("")
 
     if applied_prefs:
@@ -102,9 +102,9 @@ def should_skip_confirm(plan: dict) -> tuple[bool, str]:
     if plan.get("dry_run"):
         return False, "dry-run, 仍需展示"
 
-    # 3. 极低成本小操作
-    if plan.get("estimated_cost_usd", 0) < 0.10 and plan.get("file_size_lines", 0) < 100:
-        return True, "低成本小操作"
+    # 3. 小文件操作 (v1.6.2: 不再用成本判断, 改用代码行数)
+    if plan.get("file_size_lines", 0) < 100 and plan.get("file_size_lines", 0) > 0:
+        return True, "小文件 (<100 行) 跳过确认"
 
     # 4. 用户偏好 auto_confirm
     pref_file = Path.home() / ".bee-review" / "user-preferences.json"

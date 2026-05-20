@@ -9,7 +9,7 @@
       "name": "bee-review",
       "source": "./",
       "description": "AI 蜂群代码 Review — 跨厂商异构多模型协同（Claude + OpenCode + Codex），角色化分工 + Severity 分层聚合，比单模型显著降低漏报率",
-      "version": "1.6.1"
+      "version": "1.6.2"
     }
   ]
 }

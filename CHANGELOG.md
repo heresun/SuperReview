@@ -7,6 +7,33 @@
 
 ## [Unreleased]
 
+## [1.6.2] - 2026-05-20
+
+### 🧹 简化 - 移除预算硬上限
+
+#### 移除 (Removed)
+- **`workers.*.max_tokens`** 字段 (从 security/maintainability worker 移除)
+  - LLM 自行决定 token, 无需人为限制
+- **`budget.max_cost_usd_per_run`** 字段 (单次预算上限)
+- **`budget.downgrade_on_overrun`** 字段 (超支降级开关)
+- **`experience.auto_confirm_threshold_usd`** 字段 (低成本自动跳过确认)
+- `--max-cost` 参数标记为废弃 (向后兼容: 仍可指定但被忽略)
+
+#### 改进 (Changed)
+- **estimated_cost_usd** 仅作为参考显示, 不再硬限制执行
+- 反向确认面板的成本提示: `~$0.45 / 上限 $0.50` → `~$0.45 (仅供参考, 无硬上限)`
+- 小文件 (<100 行) 自动跳过确认改用代码行数判断 (替代之前的成本阈值)
+- smart_defaults 不再计算 max_cost, 简化为仅估算 estimated_cost
+
+#### 保留 (Kept)
+- `budget.max_latency_seconds`: 时间预算保留 (避免无限等待)
+- `estimated_cost_usd`: 供用户参考, 但不强制
+
+### 关键设计决策
+- ✅ 用户已经掌握成本意识, 不需要工具强制
+- ✅ 实际成本受多因素影响, 硬上限容易误杀正常审查
+- ✅ 通过反向确认展示成本估算, 让用户自己决定是否继续
+
 ## [1.6.1] - 2026-05-20
 
 ### ✨ 改进

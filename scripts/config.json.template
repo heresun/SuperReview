@@ -1,5 +1,5 @@
 {
-  "version": "1.6.1",
+  "version": "1.6.2",
   "description": "BeeReview AI 蜂群代码 Review 系统配置",
   "workers": {
     "security": {
@@ -8,7 +8,6 @@
       "model": "haiku",
       "role": "security",
       "timeout_seconds": 90,
-      "max_tokens": 4000,
       "prompt_template": "prompts/prompt-security.md"
     },
     "maintainability": {
@@ -17,7 +16,6 @@
       "model": "sonnet",
       "role": "maintainability",
       "timeout_seconds": 90,
-      "max_tokens": 4000,
       "prompt_template": "prompts/prompt-maintainability.md"
     },
     "logic": {
@@ -73,9 +71,7 @@
     "trigger": "critical_only"
   },
   "budget": {
-    "max_cost_usd_per_run": 1.0,
-    "max_latency_seconds": 480,
-    "downgrade_on_overrun": true
+    "max_latency_seconds": 480
   },
   "aggregation": {
     "dedup_overlap_threshold": 0.5,
@@ -111,7 +107,6 @@
     "fuzzy_matching": true,
     "smart_defaults": true,
     "confirmation": "smart",
-    "preference_learning": true,
-    "auto_confirm_threshold_usd": 0.1
+    "preference_learning": true
   }
 }
