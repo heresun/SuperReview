@@ -180,13 +180,42 @@ def collect_findings(findings_dir: Path) -> tuple[list[dict], dict]:
 
         worker_id = data.get("worker_id", jsonf.stem)
         role = data.get("role") or jsonf.stem.split("-")[0]
+        tool = data.get("tool", "")
+        model = data.get("model", "")
+
+        # 推断 worker_mode (v1.6.1+):
+        #   external           = 调外部 CLI (opencode/codex), 正常完成
+        #   cc-native          = 一开始就配为 cc-agent (如 security/maintainability)
+        #   cc-fallback        = 原本是外部 worker, 因失败/不可用降级到 cc-agent
+        raw_meta = data.get("raw_meta") or {}
+        was_fallback = (
+            raw_meta.get("fallback_used") is True
+            or data.get("fallback_used") is True
+            or data.get("status") == "fallback"
+        )
+        if tool == "cc-agent":
+            if was_fallback or "降级" in str(raw_meta.get("origin", "")):
+                worker_mode = "cc-fallback"
+            else:
+                # 看 worker_id 是否暗示是原生 cc-agent
+                worker_mode = "cc-native"
+        elif tool in ("opencode", "codex"):
+            worker_mode = "external"
+        else:
+            worker_mode = "unknown"
+
         workers_meta[worker_id] = {
-            "model": data.get("model"),
-            "tool": data.get("tool"),
+            "model": model,
+            "tool": tool,
             "role": role,
             "status": data.get("status"),
             "latency_seconds": data.get("latency_seconds"),
             "finding_count": len(data.get("findings", [])),
+            "worker_mode": worker_mode,
+            "fallback_used": was_fallback,
+            "original_tool": raw_meta.get("original_tool") or data.get("original_tool"),
+            "original_model": raw_meta.get("original_model") or data.get("original_model"),
+            "fallback_reason": raw_meta.get("fallback_reason") or data.get("fallback_reason"),
         }
 
         for f in data.get("findings", []):

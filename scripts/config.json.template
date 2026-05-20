@@ -1,5 +1,5 @@
 {
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "BeeReview AI 蜂群代码 Review 系统配置",
   "workers": {
     "security": {
@@ -51,7 +51,7 @@
       "enabled": true,
       "tool": "codex",
       "model": "gpt-5",
-      "fallback_model": "gpt-4o",
+      "fallback_model": "gpt-5.4-high",
       "role": "adversary",
       "timeout_seconds": 240,
       "prompt_template": "prompts/prompt-adversary.md",
@@ -69,7 +69,7 @@
   },
   "reviewer_l5": {
     "tool": "codex",
-    "model": "gpt-5",
+    "model": "gpt-5.4-high",
     "trigger": "critical_only"
   },
   "budget": {

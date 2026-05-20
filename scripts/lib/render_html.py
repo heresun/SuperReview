@@ -29,6 +29,22 @@ SEVERITY_STYLE = {
     "nit":      ("#dafbe1", "#1a7f37", "🟢"),
 }
 
+# v1.6.1: Worker 实际运行模式
+WORKER_MODE_STYLE = {
+    "external":    ("#dafbe1", "#1a7f37", "🌍", "外部 CLI (原生)"),
+    "cc-native":   ("#ddf4ff", "#0969da", "🤖", "Claude Agent (原生 subagent)"),
+    "cc-fallback": ("#fff5d6", "#bf8700", "🛡", "Claude Agent (降级 subagent)"),
+    "unknown":     ("#eff1f3", "#6e7681", "❓", "未知"),
+}
+
+WORKER_EMOJI = {
+    "security": "🛡",
+    "maintainability": "🧹",
+    "logic": "🧠",
+    "performance": "⚡",
+    "adversary": "😈",
+}
+
 VERDICT_STYLE = {
     "request_changes": ("#ffebe9", "#cf222e", "🔴", "需要修改"),
     "approve_with_suggestions": ("#fff5d6", "#bf8700", "🟡", "通过 (含建议)"),
@@ -108,28 +124,86 @@ def render_finding(f: dict, idx: int) -> str:
 def render_worker_table(workers: dict, contribution: dict = None) -> str:
     rows = []
     for w_id, meta in workers.items():
-        status = meta.get("status", "unknown")
+        status = meta.get('status', 'unknown')
         status_class = {
-            "ok": "status-ok", "ok_empty": "status-warn",
-            "timeout": "status-err", "failed": "status-err",
-            "parse_failed": "status-err", "fallback": "status-fallback",
-        }.get(status, "status-warn")
-        status_label = status if status != "ok_empty" else "ok (空)"
-        finding_count = meta.get("finding_count", 0) or 0
-        latency = meta.get("latency_seconds", 0)
+            'ok': 'status-ok', 'ok_empty': 'status-warn',
+            'timeout': 'status-err', 'failed': 'status-err',
+            'parse_failed': 'status-err', 'fallback': 'status-fallback',
+        }.get(status, 'status-warn')
+        status_label = status if status != 'ok_empty' else 'ok (空)'
+        finding_count = meta.get('finding_count', 0) or 0
+        latency = meta.get('latency_seconds', 0)
         contrib = (contribution or {}).get(w_id, {})
-        unique_ratio = contrib.get("unique_ratio", 0)
-        rows.append(f"""
-        <tr>
-          <td><code>{esc(w_id)}</code></td>
-          <td>{esc(meta.get('role', ''))}</td>
-          <td><code>{esc(meta.get('model', ''))}</code></td>
-          <td><span class="status-pill {status_class}">{esc(status_label)}</span></td>
-          <td><strong>{finding_count}</strong></td>
-          <td>{int(unique_ratio * 100)}%</td>
-          <td>{latency}s</td>
-        </tr>""")
-    return "\n".join(rows)
+        unique_ratio = contrib.get('unique_ratio', 0)
+        # v1.6.1: 新增 worker_mode 列
+        mode = meta.get('worker_mode', 'unknown')
+        mode_bg, mode_color, mode_icon, mode_label = WORKER_MODE_STYLE.get(mode, WORKER_MODE_STYLE['unknown'])
+        mode_html = '<span class="mode-pill" style="background:' + mode_bg + ';color:' + mode_color + ';">' + mode_icon + ' ' + esc(mode_label) + '</span>'
+        row = '<tr>'
+        row += '<td><code>' + esc(w_id) + '</code></td>'
+        row += '<td>' + esc(meta.get('role', '')) + '</td>'
+        row += '<td>' + mode_html + '</td>'
+        row += '<td><code>' + esc(meta.get('model', '')) + '</code></td>'
+        row += '<td><span class="status-pill ' + status_class + '">' + esc(status_label) + '</span></td>'
+        row += '<td><strong>' + str(finding_count) + '</strong></td>'
+        row += '<td>' + str(int(unique_ratio * 100)) + '%</td>'
+        row += '<td>' + str(latency) + 's</td>'
+        row += '</tr>'
+        rows.append(row)
+    return '\n'.join(rows)
+
+
+def render_worker_summary_card(workers: dict) -> str:
+    '''v1.6.1: 渲染顶部 Worker 摘要卡片 (含模式说明)'''
+    if not workers:
+        return ''
+    by_role = {}
+    for w_id, meta in workers.items():
+        role = meta.get('role', 'unknown')
+        by_role[role] = meta
+    mode_counts = {'external': 0, 'cc-native': 0, 'cc-fallback': 0, 'unknown': 0}
+    for meta in workers.values():
+        m = meta.get('worker_mode', 'unknown')
+        mode_counts[m] = mode_counts.get(m, 0) + 1
+    has_fallback = mode_counts['cc-fallback'] > 0
+    items = []
+    for role in ['security', 'maintainability', 'logic', 'performance', 'adversary']:
+        emoji = WORKER_EMOJI.get(role, '🤖')
+        if role not in by_role:
+            card = '<div class="worker-card worker-missing">'
+            card += '<div class="worker-icon">' + emoji + '</div>'
+            card += '<div class="worker-name">' + role + '</div>'
+            card += '<div class="worker-mode-text">未使用</div>'
+            card += '</div>'
+            items.append(card)
+            continue
+        meta = by_role[role]
+        mode = meta.get('worker_mode', 'unknown')
+        mode_bg, mode_color, mode_icon, mode_label = WORKER_MODE_STYLE.get(mode, WORKER_MODE_STYLE['unknown'])
+        finding_n = meta.get('finding_count', 0) or 0
+        status = meta.get('status', '')
+        original_html = ''
+        if mode == 'cc-fallback' and meta.get('original_model'):
+            original_html = '<div class="worker-original">原: ' + esc(str(meta.get('original_tool', ''))) + '/' + esc(str(meta.get('original_model', ''))[:25]) + '</div>'
+        card = '<div class="worker-card" style="border-top:4px solid ' + mode_color + ';">'
+        card += '<div class="worker-icon">' + emoji + '</div>'
+        card += '<div class="worker-name">' + role + '</div>'
+        card += '<div class="worker-mode-text" style="color:' + mode_color + ';">' + mode_icon + ' ' + esc(mode_label) + '</div>'
+        card += '<div class="worker-model"><code>' + esc(str(meta.get('model', '?'))) + '</code></div>'
+        card += original_html
+        card += '<div class="worker-stats">' + str(finding_n) + ' finding · ' + esc(status) + '</div>'
+        card += '</div>'
+        items.append(card)
+    if has_fallback:
+        summary_line = '<div class="callout callout-warn" style="margin-top:16px;">'
+        summary_line += '⚠️ <strong>本次审查发生了降级</strong>: ' + str(mode_counts['cc-fallback'])
+        summary_line += ' 个 Worker 因外部模型不可用, 已自动切换到 Claude Agent 替代 (保证 5 个维度齐全)。详见下方表格。</div>'
+    else:
+        summary_line = '<div class="callout callout-info" style="margin-top:16px;">'
+        summary_line += '✅ 所有 Worker 均按原配置运行 (外部 CLI ' + str(mode_counts['external'])
+        summary_line += ' 个 + Claude Agent 原生 ' + str(mode_counts['cc-native']) + ' 个)</div>'
+    return '<div class="worker-summary"><div class="worker-cards">' + ''.join(items) + '</div>' + summary_line + '</div>'
+
 
 
 def render_html(data: dict) -> str:
@@ -225,6 +299,18 @@ th {{ background: #f6f8fa; font-weight: 600; }}
 .callout-warn {{ background: #fff8c5; border-left-color: #bf8700; }}
 .callout-danger {{ background: #ffebe9; border-left-color: #cf222e; }}
 .empty-section {{ color: #6e7681; font-style: italic; padding: 12px 0; }}
+.worker-summary {{ margin: 20px 0; }}
+.worker-cards {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 16px 0; }}
+.worker-card {{ background: #fff; border: 1px solid #d0d7de; border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }}
+.worker-card.worker-missing {{ background: #f6f8fa; opacity: 0.55; }}
+.worker-icon {{ font-size: 28px; margin-bottom: 4px; }}
+.worker-name {{ font-weight: 700; font-size: 15px; color: #1f2328; }}
+.worker-mode-text {{ font-size: 12px; font-weight: 600; margin-top: 6px; }}
+.worker-model {{ font-size: 11px; color: #6e7681; margin-top: 4px; word-break: break-all; }}
+.worker-model code {{ background: transparent; color: #6e7681; padding: 0; font-size: 11px; }}
+.worker-original {{ font-size: 11px; color: #bf8700; margin-top: 4px; font-style: italic; }}
+.worker-stats {{ font-size: 11px; color: #6e7681; margin-top: 6px; }}
+.mode-pill {{ padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: 600; display: inline-block; }}
 .footer {{ margin-top: 60px; padding-top: 24px; border-top: 1px solid #d0d7de; color: #6e7681; font-size: 13px; text-align: center; }}
 @media (max-width: 900px) {{ .toc {{ position: relative; width: 100%; height: auto; max-height: 200px; }} .main {{ margin-left: 0; padding: 24px 16px; }} }}
 </style>
@@ -236,7 +322,8 @@ th {{ background: #f6f8fa; font-weight: 600; }}
 <a href="#overview">📊 概览</a>
 <a href="#verdict">🎯 最终 Verdict</a>
 <a href="#stats">📈 统计汇总</a>
-<a href="#workers">🤖 Worker 表现</a>
+<a href="#workers-summary">🎭 使用的 Worker</a>
+<a href="#workers">🤖 Worker 详细表现</a>
 <a href="#must-fix">🚨 必须修复 ({len(must_fix)})</a>
 <a href="#should-fix">⚠️ 建议修复 ({len(should_fix)})</a>
 <a href="#consider">💡 可考虑 ({len(consider)})</a>
@@ -265,6 +352,11 @@ th {{ background: #f6f8fa; font-weight: 600; }}
 </div>
 </section>
 
+<section id="workers-summary">
+<h2>🎭 本次审查使用的 Worker</h2>
+{render_worker_summary_card(workers)}
+</section>
+
 <section id="stats">
 <h2>📈 统计汇总</h2>
 <div class="kpi">
@@ -280,17 +372,19 @@ th {{ background: #f6f8fa; font-weight: 600; }}
 <h2>🤖 Worker 表现</h2>
 <table>
 <thead>
-<tr><th>Worker</th><th>角色</th><th>模型</th><th>状态</th><th>finding 数</th><th>独有率</th><th>延迟</th></tr>
+<tr><th>Worker</th><th>角色</th><th>模式</th><th>模型</th><th>状态</th><th>finding 数</th><th>独有率</th><th>延迟</th></tr>
 </thead>
 <tbody>
 {render_worker_table(workers, contribution)}
 </tbody>
 </table>
 <p style="color:#6e7681;font-size:13px;">
-  <strong>状态说明:</strong> <span class="status-pill status-ok">ok</span> = 正常完成 ·
-  <span class="status-pill status-warn">ok (空)</span> = 调用成功但无 finding (可能被自动降级) ·
-  <span class="status-pill status-err">timeout/failed</span> = 失败 (触发降级) ·
-  <span class="status-pill status-fallback">fallback</span> = 已用 Claude 替代
+  <strong>模式说明:</strong>
+  <span class="mode-pill" style="background:#dafbe1;color:#1a7f37;">🌍 外部 CLI</span> = opencode/codex 调用原生模型 ·
+  <span class="mode-pill" style="background:#ddf4ff;color:#0969da;">🤖 Claude Agent (原生)</span> = 一开始就配为 cc-agent (如 security/maintainability) ·
+  <span class="mode-pill" style="background:#fff5d6;color:#bf8700;">🛡 Claude Agent (降级)</span> = 外部模型不可用, 自动替换为 Claude subagent
+  <br><br>
+  <strong>状态说明:</strong> ok / ok (空) / timeout / failed / parse_failed / fallback
 </p>
 </section>
 

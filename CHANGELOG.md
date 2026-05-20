@@ -7,6 +7,32 @@
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-05-20
+
+### ✨ 改进
+
+#### 改进 (Changed)
+- **adversary worker**: codex 次级模型从 `gpt-4o` 升级为 `gpt-5.4-high` (高功率版)
+  - 主用仍是 `gpt-5`
+  - 失败时 codex 内降级用 gpt-5.4 高功率, 而非 gpt-4o
+  - L5 复审模型也同步升级到 gpt-5.4-high
+- **HTML 报告首部新增 "本次审查使用的 Worker" 卡片** (位于"统计汇总"之前)
+  - 网格展示 5 个 worker, 每个 worker 标注实际运行模式:
+    - 🌍 **外部 CLI (原生)** - opencode/codex 调用原生模型 (DeepSeek/Qwen/GPT-5)
+    - 🤖 **Claude Agent (原生 subagent)** - 一开始就配为 cc-agent (security/maintainability)
+    - 🛡 **Claude Agent (降级 subagent)** - 外部模型不可用, 自动替换为 Claude subagent
+    - ❓ 未使用 (淡化显示)
+  - 降级 worker 显示"原: opencode/qwen3.6..."告知用户原本应用的模型
+  - 顶部 callout 提示: 是否发生降级 + 降级数量
+- **Worker 表格新增"模式"列** + 模式说明
+- **aggregator.py 自动检测 worker_mode** 元信息 (external/cc-native/cc-fallback)
+  - finding 的 raw_meta 中如有 fallback_used 字段, 自动标记为 cc-fallback
+
+### 关键设计
+- ✅ HTML 一眼看出每个 worker 是原生还是降级运行
+- ✅ 降级时清楚展示原本的模型 → 现在的模型
+- ✅ 升级 codex 模型时一并同步 L5 复审, 保持一致性
+
 ## [1.6.0] - 2026-05-19
 
 ### 🎉 重大升级 - 自然语言交互 (易用性革命)
