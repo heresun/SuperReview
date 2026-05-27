@@ -1,0 +1,59 @@
+{
+  "_doc": "BeeReview worker 输出契约的机读版本 (R2-1). 与 prompts/_schema.md 保持同步; 由 aggregator.py 做零依赖校验 (不依赖 jsonschema 库, 便于在任意用户机运行). 改这里时务必同步改 _schema.md.",
+  "version": 2,
+
+  "worker_required": ["role", "investigation", "findings"],
+
+  "investigation_required": ["files_read", "symbols_searched", "reasoning_chain"],
+  "investigation_field_types": {
+    "files_read": "list",
+    "symbols_searched": "list",
+    "reasoning_chain": "str"
+  },
+
+  "finding_required": ["severity", "category", "file", "line_range", "title", "description"],
+  "finding_optional": ["id", "evidence", "impact", "suggestion", "confidence", "cwe", "tags"],
+
+  "finding_field_types": {
+    "id": "str",
+    "severity": "str",
+    "category": "str",
+    "file": "str",
+    "line_range": "int_pair",
+    "title": "str",
+    "description": "str",
+    "evidence": "str",
+    "impact": "str",
+    "suggestion": "str",
+    "confidence": "float",
+    "cwe": "str_or_null",
+    "tags": "list"
+  },
+
+  "severity_enum": ["critical", "major", "minor", "nit"],
+  "severity_aliases": {
+    "blocker": "critical",
+    "fatal": "critical",
+    "high": "major",
+    "error": "major",
+    "med": "minor",
+    "medium": "minor",
+    "moderate": "minor",
+    "low": "nit",
+    "info": "nit",
+    "warning": "minor",
+    "warn": "minor",
+    "trivial": "nit",
+    "style": "nit"
+  },
+
+  "category_enum": ["security", "logic", "performance", "maintainability", "testing", "other"],
+  "category_fallback": "other",
+
+  "confidence_min": 0.0,
+  "confidence_max": 1.0,
+  "confidence_default": 1.0,
+  "confidence_submit_threshold": 0.6,
+
+  "empty_shell_signal_fields": ["title", "description", "file", "line_range"]
+}

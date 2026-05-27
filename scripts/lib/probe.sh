@@ -71,7 +71,7 @@ fi
 # 4. 根据探测结果生成 runtime-config
 python3 - "$CONFIG_FILE" "$OUTPUT_FILE" "$HAS_OPENCODE" "$HAS_CODEX" "$OPENCODE_AUTHED" "$CODEX_AUTHED" "$MODE" <<'PYEOF'
 import json, sys
-from datetime import datetime
+from datetime import datetime, timezone
 
 config_file   = sys.argv[1]
 output_file   = sys.argv[2]
@@ -145,7 +145,7 @@ for role, worker in cfg.get("workers", {}).items():
     runtime_workers[role] = item
 
 runtime = {
-    "probed_at": datetime.utcnow().isoformat() + "Z",
+    "probed_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     "probe_mode": mode,
     "environment": {
         "has_opencode":   has_opencode,

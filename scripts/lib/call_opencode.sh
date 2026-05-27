@@ -15,21 +15,39 @@ TEXT_FILE="${OUTPUT_FILE%.json}.text"
 PARSED_FILE="${OUTPUT_FILE%.json}.parsed"
 START_TS=$(date +%s)
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=_trace.sh
+source "$SCRIPT_DIR/_trace.sh"
+
 if [[ ! -f "$PROMPT_FILE" ]]; then
   echo "[ERROR] prompt file not found: $PROMPT_FILE" >&2
   exit 1
 fi
 
+# R1-1: 永久留痕实际下发给 CLI 的 prompt 全文 (返回 prompt_hash)
+PROMPT_HASH="$(bee_trace_prompt "$PROMPT_FILE" "opencode")"
+
+REPAIR_ATTEMPTS=0
+MAX_REPAIR=2
+CUR_PROMPT_FILE="$PROMPT_FILE"
+EXIT_CODE=0
+PARSE_EXIT=0
+
+# R2-3: 调用 + 解析; JSON 解析失败时回灌原输出让模型修, 最多 2 次 repair-retry (共 3 次尝试)
+while : ; do
 EXIT_CODE=0
 timeout "$TIMEOUT" opencode run \
   -m "$MODEL" \
   --format json \
   --dangerously-skip-permissions \
-  "$(cat "$PROMPT_FILE")" \
+  "$(cat "$CUR_PROMPT_FILE")" \
   > "$RAW_FILE" 2> "$LOG_FILE" || EXIT_CODE=$?
 
 END_TS=$(date +%s)
 LATENCY=$((END_TS - START_TS))
+
+# R1-2: 永久留痕原始 stdout (无论成功/失败/超时都留; 后续成功路径只删 findings 下临时副本)
+bee_trace_raw "$RAW_FILE" "opencode"
 
 # 提取文本 + JSON, 结果保存到 PARSED_FILE
 PARSE_EXIT=0
@@ -93,6 +111,25 @@ with open(parsed_file, 'w', encoding='utf-8') as f:
 sys.exit(0)
 PYEOF
 
+  # R2-3: 决定是否 repair-retry
+  if [[ $EXIT_CODE -ne 0 || $PARSE_EXIT -eq 0 ]]; then
+    break   # 硬失败(超时/非0退出, repair 无意义) 或 已解析成功
+  fi
+  if [[ $REPAIR_ATTEMPTS -ge $MAX_REPAIR ]]; then
+    break   # 重试额度耗尽
+  fi
+  REPAIR_ATTEMPTS=$((REPAIR_ATTEMPTS + 1))
+  echo "[WARN] $WORKER_ID JSON 解析失败, 第 ${REPAIR_ATTEMPTS}/${MAX_REPAIR} 次 repair-retry" >&2
+  REPAIR_PROMPT_FILE="${OUTPUT_FILE%.json}.repair.prompt"
+  {
+    cat "$PROMPT_FILE"
+    printf '\n\n---\n⚠ 你上一次的输出无法被解析为合法 JSON。请**只输出一个合法 JSON 对象**, 严格遵守上方 schema, 不要任何 markdown 围栏之外的文字与解释。\n你上一次输出的片段(供你修正):\n```\n'
+    head -c 2000 "$TEXT_FILE" 2>/dev/null || head -c 2000 "$RAW_FILE" 2>/dev/null
+    printf '\n```\n'
+  } > "$REPAIR_PROMPT_FILE"
+  CUR_PROMPT_FILE="$REPAIR_PROMPT_FILE"
+done
+
 # 构造最终输出
 emit_response() {
   local status="$1"
@@ -115,10 +152,12 @@ resp = {
     "worker_id": "$WORKER_ID",
     "model": "$MODEL",
     "tool": "opencode",
+    "prompt_hash": "$PROMPT_HASH",
     "status": status,
     "started_at": "$(date -u -r $START_TS '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || date -u '+%Y-%m-%dT%H:%M:%SZ')",
     "latency_seconds": $LATENCY,
     "exit_code": $EXIT_CODE,
+    "repair_attempts": $REPAIR_ATTEMPTS,
     "error": error_msg if error_msg else None,
     "findings": inner.get("findings", []),
     "role": inner.get("role"),
@@ -151,25 +190,29 @@ except Exception:
     print(0)
 ")
   # v1.5: 额外检查 input_tokens 异常 (opencode caching bug 时 input 会很小)
-  TOKEN_INFO=$(python3 -c "
+  # 注: 用 heredoc + argv 传 RAW_FILE, 避免 python -c 双引号 f-string 与 bash 引号冲突 (旧版此处静默坏成 0,0,0)
+  TOKEN_INFO=$(python3 - "$RAW_FILE" 2>/dev/null <<'PY' || echo "0,0,0"
 import json, sys
+raw_file = sys.argv[1]
 try:
-    with open('$RAW_FILE') as f:
-        last_step_finish = None
+    last = None
+    with open(raw_file) as f:
         for line in f:
             try:
                 obj = json.loads(line.strip())
                 if obj.get('type') == 'step_finish':
-                    last_step_finish = obj
-            except: continue
-    if last_step_finish:
-        tokens = last_step_finish.get('part', {}).get('tokens', {})
-        print(f"{tokens.get('input', 0)},{tokens.get('output', 0)},{tokens.get('cache', {}).get('write', 0)}")
+                    last = obj
+            except Exception:
+                continue
+    if last:
+        t = last.get('part', {}).get('tokens', {})
+        print(f"{t.get('input', 0)},{t.get('output', 0)},{t.get('cache', {}).get('write', 0)}")
     else:
         print('0,0,0')
-except:
+except Exception:
     print('0,0,0')
-" 2>/dev/null || echo "0,0,0")
+PY
+)
   INPUT_TOK=$(echo "$TOKEN_INFO" | cut -d, -f1)
   OUTPUT_TOK=$(echo "$TOKEN_INFO" | cut -d, -f2)
   CACHE_TOK=$(echo "$TOKEN_INFO" | cut -d, -f3)
@@ -197,7 +240,7 @@ except:
     rm -f "$PARSED_FILE"
   else
     emit_response "ok" "" > "$OUTPUT_FILE"
-    rm -f "$RAW_FILE" "$TEXT_FILE" "$PARSED_FILE"
+    rm -f "$RAW_FILE" "$TEXT_FILE" "$PARSED_FILE" "${OUTPUT_FILE%.json}.repair.prompt"
     echo "[OK] $WORKER_ID done (${LATENCY}s, $FINDING_COUNT findings, tokens i=${INPUT_TOK}/o=${OUTPUT_TOK})"
   fi
 fi

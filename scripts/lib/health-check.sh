@@ -117,6 +117,18 @@ check_command "python3" "required" "macOS: brew install python3 | Ubuntu: apt in
 check_command "jq"      "required" "macOS: brew install jq | Ubuntu: apt install jq"
 check_command "git"     "required" "macOS: brew install git | Ubuntu: apt install git"
 
+# v1.8+ 调用链审查需要 javalang
+if command -v python3 >/dev/null 2>&1; then
+  if python3 -c "import javalang" 2>/dev/null; then
+    JL_VER=$(python3 -c "import javalang; print(getattr(javalang, '__version__', 'unknown'))" 2>/dev/null || echo "unknown")
+    check_and_record "python-javalang" "ok" "optional" "javalang $JL_VER (调用链审查可用)" ""
+  else
+    check_and_record "python-javalang" "missing" "optional" \
+      "javalang 未安装 (调用链审查 /bee-review --entry 不可用)" \
+      "pip3 install --user --break-system-packages javalang"
+  fi
+fi
+
 # Python 版本检查
 if command -v python3 >/dev/null 2>&1; then
   PY_VER=$(python3 -c "import sys; print('.'.join(map(str, sys.version_info[:2])))" 2>/dev/null || echo "0.0")

@@ -62,16 +62,161 @@ MODIFIERS = {
         "params": {"dry_run": True},
         "desc": "dry-run 模式, 只展示不执行",
     },
+    "call_graph": {
+        "patterns": [
+            r"调用链", r"链路", r"沿着.+调用", r"跟着.+追", r"一路追到",
+            r"端到端", r"\bcall[- ]?graph\b", r"\bcallchain\b", r"\btrace\b",
+            r"递归审查", r"入口.*?(?:递归|跟踪|追溯|追踪)",
+        ],
+        "params": {"trace_call_graph": True, "trace_depth": 3},
+        "desc": "调用链模式: 从入口方法递归追踪所有下游调用",
+    },
+    "call_graph_deep": {
+        "patterns": [r"深度调用链", r"全链路", r"完整链路", r"深层追溯"],
+        "params": {"trace_call_graph": True, "trace_depth": 5},
+        "desc": "深度调用链: 追踪深度 5 层",
+    },
 }
 
 
-# 模式识别 (文件/方法/目录/PR/diff)
+# (v1.9+) 多入口提取: 识别 / 、 、 、 , 、 + 、 和 等分隔符
+def _extract_multi_methods(text: str) -> list[str]:
+    """
+    从自然语言文本提取多个 Class.method 或 FQN 入口。
+    支持模式:
+      - "OrderController.create / cancel / refund" → 同 Controller 多方法
+      - "OrderController.create、cancel" → 顿号分隔
+      - "OrderController.create, UserController.register" → 多 Controller
+      - "OrderController.create 和 UserController.register" → 和分隔
+      - "OrderController.create + StockController.deduct" → 加号分隔
+    返回去重保序的 list, 至少 0 项
+    """
+    entries: list[str] = []
+    seen: set[str] = set()
+
+    # 1. 找所有 FQN (com.xxx.Foo.bar)
+    fqn_pattern = r"[a-z][\w]*(?:\.[a-z][\w]*)+\.[A-Z]\w*\.[a-z]\w*"
+    for m in re.findall(rf"\b({fqn_pattern})\b", text):
+        if m not in seen:
+            seen.add(m)
+            entries.append(m)
+
+    # 2. 找所有 Class.method (短形式)
+    # 但要避免匹配 FQN 内部的 Class.method (已被 1 处理)
+    short_pattern = r"\b([A-Z]\w+)\.(\w+)\b"
+    short_matches = list(re.finditer(short_pattern, text))
+
+    # 检测"同 Controller 多方法" 模式: ClassA.m1 / m2 / m3 或 ClassA.m1、m2、m3
+    # 即一个 Class.method 后跟 / 、 , + 分隔符再跟方法名 (无 Class 前缀)
+    pattern_chain = re.compile(
+        r"\b([A-Z]\w+)\.(\w+)"               # 基础 Class.method
+        r"((?:\s*[/、,+]\s*\w+)+)"           # 后续 / 、 , + 分隔的方法名
+    )
+    for m in pattern_chain.finditer(text):
+        cls = m.group(1)
+        first_method = m.group(2)
+        tail = m.group(3)
+        # 主方法
+        full = f"{cls}.{first_method}"
+        if full not in seen and not _is_fqn_part(full, entries):
+            seen.add(full)
+            entries.append(full)
+        # 解析尾部方法名 (再用同一个 Class 前缀拼接)
+        for mname in re.findall(r"\b(\w+)\b", tail):
+            if mname and mname[0].islower() and len(mname) > 1:
+                full2 = f"{cls}.{mname}"
+                if full2 not in seen and not _is_fqn_part(full2, entries):
+                    seen.add(full2)
+                    entries.append(full2)
+
+    # (v1.9+) 检测 "ClassName 的 m1 / m2 / m3" 中文自然写法 (类名和方法间有"的/中/里")
+    pattern_zh = re.compile(
+        r"\b([A-Z]\w+)\s*(?:的|中|里|内)\s*"          # ClassName 的/中/里/内
+        r"([a-z]\w*(?:\s*[/、,+和]\s*[a-z]\w*)+)"     # m1 / m2 / m3 (至少 2 个方法)
+    )
+    for m in pattern_zh.finditer(text):
+        cls = m.group(1)
+        method_list = m.group(2)
+        # 提取所有方法名
+        for mname in re.findall(r"\b([a-z]\w+)\b", method_list):
+            full = f"{cls}.{mname}"
+            if full not in seen and not _is_fqn_part(full, entries):
+                seen.add(full)
+                entries.append(full)
+
+    # 3. 添加所有独立的 Class.method (不在链式模式里的)
+    for m in short_matches:
+        full = f"{m.group(1)}.{m.group(2)}"
+        # 排除已是 FQN 的一部分 (e.g., 已记录 com.x.Foo.bar 时, 不再加 Foo.bar)
+        if full not in seen and not _is_fqn_part(full, entries):
+            seen.add(full)
+            entries.append(full)
+
+    return entries
+
+
+def _is_fqn_part(short: str, entries: list[str]) -> bool:
+    """short=Foo.bar 时, 如果 entries 里已有 com.x.Foo.bar 则返回 True"""
+    for e in entries:
+        if e.endswith("." + short):
+            return True
+    return False
+
+
+# 模式识别 (文件/方法/目录/PR/diff/entry)
 def detect_mode_and_target(text: str) -> tuple[str, str, dict]:
     """
     返回 (mode, target, extra)
-    mode: "file" | "method" | "dir" | "diff" | "pr" | "revision" | "unknown"
+    mode: "file" | "method" | "dir" | "diff" | "pr" | "revision" | "entry" | "unknown"
     """
     extra = {}
+
+    # 0. 入口调用链模式 (FQN 形式: com.xxx.Foo.bar) - (v1.9+) 支持多 FQN
+    fqn_pattern = r"[a-z][\w]*(?:\.[a-z][\w]*)+\.[A-Z]\w*\.[a-z]\w*"
+    fqn_matches = re.findall(rf"\b({fqn_pattern})\b", text)
+    if fqn_matches:
+        # 去重保序
+        seen = set()
+        entries = [f for f in fqn_matches if not (f in seen or seen.add(f))]
+        first = entries[0]
+        parts = first.split(".")
+        extra = {
+            "class_name": parts[-2],
+            "method_name": parts[-1],
+            "fqn": first,
+        }
+        if len(entries) > 1:
+            extra["entries"] = entries
+            extra["entry_count"] = len(entries)
+        return "entry", first, extra
+
+    # 0a. (v1.9+) 多 Class.method 模式 (链式 / "X的m1、m2" / 跨 Controller)
+    # 即使没有"入口/调用链"等 hint, 只要识别到 2+ 个方法入口, 也自动切到 entry 模式
+    multi_methods = _extract_multi_methods(text)
+    if len(multi_methods) >= 2:
+        first = multi_methods[0]
+        cls, mth = first.rsplit(".", 1) if "." in first else (first, "")
+        extra = {
+            "class_name": cls,
+            "method_name": mth,
+            "entries": multi_methods,
+            "entry_count": len(multi_methods),
+        }
+        return "entry", first, extra
+
+    # 0b. 显式"入口" / "entry" / 调用链相关关键词触发, 配合 Class.method 形式
+    call_graph_hints = (
+        r"入口|entry|端到端|调用链|链路|沿着.+调用|沿着.+追|"
+        r"一路追到|跟着.+追|追到\s*(?:dao|mapper|service)|"
+        r"\bcall[- ]?graph\b|\btrace\b|递归审查|"
+        r"一起审|合在一起|多个方法|批量入口|两个入口|这两个|这三个|三个方法"
+    )
+    if re.search(call_graph_hints, text, re.IGNORECASE):
+        if multi_methods:
+            first = multi_methods[0]
+            cls, mth = first.rsplit(".", 1) if "." in first else (first, "")
+            extra = {"class_name": cls, "method_name": mth}
+            return "entry", first, extra
 
     # 1. PR / MR
     m = re.search(r"\b(?:PR|MR|pull[- ]request|merge[- ]request)\s*#?(\d+)\b", text, re.IGNORECASE)

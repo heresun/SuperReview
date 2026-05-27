@@ -1,6 +1,7 @@
 {
-  "version": "1.7.0",
-  "description": "BeeReview AI 蜂群代码 Review 系统配置",
+  "version": "2.0.0",
+  "description": "BeeReview AI 蜂群代码 Review 系统配置 (v2: 注册表式 worker + ContextBundle)",
+  "_registry_doc": "新增 worker 只需在 workers 下加一段: tool/model/role/timeout_seconds/prompt_template 必填; context_layers 声明注入哪几层上下文(L0 项目指纹/L1 角色定制/L2 变更); extra_context_hints 为 L1 角色 glob/关键词种子(Phase 3 消费); dimension 人读维度; modes 限定仅在某些 review_mode 下派发(缺省=全模式)。orchestrator 按本表枚举派发, 无需改主流程。",
   "workers": {
     "security": {
       "enabled": true,
@@ -8,7 +9,10 @@
       "model": "haiku",
       "role": "security",
       "timeout_seconds": 90,
-      "prompt_template": "prompts/prompt-security.md"
+      "prompt_template": "prompts/prompt-security.md",
+      "dimension": "OWASP / 注入 / 鉴权 / 敏感信息泄漏",
+      "context_layers": ["L0", "L1", "L2"],
+      "extra_context_hints": ["auth", "login", "oauth", "token", "jwt", "password", "crypto", "secret"]
     },
     "maintainability": {
       "enabled": true,
@@ -16,7 +20,10 @@
       "model": "sonnet",
       "role": "maintainability",
       "timeout_seconds": 90,
-      "prompt_template": "prompts/prompt-maintainability.md"
+      "prompt_template": "prompts/prompt-maintainability.md",
+      "dimension": "KISS / SOLID / 命名 / 可维护性",
+      "context_layers": ["L0", "L1", "L2"],
+      "extra_context_hints": ["naming", "package", "module", "util", "common"]
     },
     "logic": {
       "enabled": true,
@@ -26,6 +33,9 @@
       "role": "logic",
       "timeout_seconds": 360,
       "prompt_template": "prompts/prompt-logic.md",
+      "dimension": "业务正确性 / 边界条件 / 并发安全",
+      "context_layers": ["L0", "L1", "L2"],
+      "extra_context_hints": ["transaction", "concurrency", "lock", "boundary", "null", "validate"],
       "fallback": {
         "tool": "cc-agent",
         "model": "sonnet",
@@ -39,6 +49,9 @@
       "role": "performance",
       "timeout_seconds": 240,
       "prompt_template": "prompts/prompt-performance.md",
+      "dimension": "N+1 / 算法复杂度 / 慢查询 / 热点",
+      "context_layers": ["L0", "L1", "L2"],
+      "extra_context_hints": ["cache", "index", "loop", "batch", "query", "pagination"],
       "fallback": {
         "tool": "cc-agent",
         "model": "sonnet",
@@ -53,11 +66,28 @@
       "role": "adversary",
       "timeout_seconds": 240,
       "prompt_template": "prompts/prompt-adversary.md",
+      "dimension": "红队 / 找其他人遗漏的边界与攻击面",
+      "context_layers": ["L0", "L1", "L2"],
+      "extra_context_hints": ["edge-case", "idempotency", "race", "retry", "overflow", "timezone"],
       "fallback": {
         "tool": "cc-agent",
         "model": "opus",
         "description": "GPT-5 不可用时, 用 Claude Opus 替代红队对抗 (思维链强)"
       }
+    },
+    "business-flow": {
+      "enabled": true,
+      "tool": "cc-agent",
+      "model": "sonnet",
+      "role": "business-flow",
+      "timeout_seconds": 120,
+      "prompt_template": "prompts/prompt-business-flow.md",
+      "dimension": "跨层调用链完整性 / 共享节点副作用串扰",
+      "context_layers": ["L0", "L1", "L2"],
+      "extra_context_hints": ["transaction", "cross-layer", "shared-node", "saga", "consistency"],
+      "modes": ["call-graph-review"],
+      "model_overrides": {"multi_entry": "opus"},
+      "_note": "仅在 call-graph-review 模式派发 (modes 限定); 多入口时升级到 opus (model_overrides.multi_entry), 由 orchestrator 应用。"
     }
   },
   "arbiter": {
@@ -69,6 +99,29 @@
     "tool": "codex",
     "model": "gpt-5.4-high",
     "trigger": "critical_only"
+  },
+  "context": {
+    "l2_full_file_threshold": 300,
+    "l1_max_files_per_role": 15
+  },
+  "health": {
+    "_doc": "R2-6 worker 健康分权重 (保守, 可调); 由 aggregator 代码产出, 非 worker 自报; arbiter 用作置信度调节因子",
+    "weights": {
+      "evidence_pass": 0.35,
+      "schema_clean": 0.2,
+      "investigation": 0.2,
+      "not_suspicious": 0.15,
+      "status_ok": 0.1
+    },
+    "repair_penalty_per_attempt": 0.05
+  },
+  "lessons": {
+    "_doc": "R3-6/R3-7 领域经验库 (复利学习); 存 ~/.bee-review/<project>/domain_lessons/<role>.json",
+    "weight_increment": 1.0,
+    "decay_decrement": 1.0,
+    "retire_floor": 0.0,
+    "inject_top_n": 8,
+    "min_weight_to_inject": 2.0
   },
   "budget": {
     "max_latency_seconds": 480

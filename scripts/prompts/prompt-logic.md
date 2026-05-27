@@ -71,6 +71,11 @@
 ```json
 {
   "role": "logic",
+  "investigation": {
+    "files_read": ["src/payment/RefundService.java", "src/payment/OrderDao.java"],
+    "symbols_searched": ["refund", "getRefundedAmount", "updateRefundedAmount"],
+    "reasoning_chain": "追退款方法的读-判-写三步, 确认中间无锁/无 CAS, 推演并发交叉执行会超额退款。"
+  },
   "findings": [
     {
       "id": "f-001",

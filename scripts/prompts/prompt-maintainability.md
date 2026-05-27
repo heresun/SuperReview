@@ -66,6 +66,11 @@
 ```json
 {
   "role": "maintainability",
+  "investigation": {
+    "files_read": ["src/order/OrderService.java"],
+    "symbols_searched": ["processOrder", "OrderService"],
+    "reasoning_chain": "通读 processOrder 全方法, 统计行数与嵌套层级, 识别出多职责混杂违反 SRP。"
+  },
   "findings": [
     {
       "id": "f-001",

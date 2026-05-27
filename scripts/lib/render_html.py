@@ -43,6 +43,16 @@ WORKER_EMOJI = {
     "logic": "🧠",
     "performance": "⚡",
     "adversary": "😈",
+    "business-flow": "🔗",
+}
+
+LAYER_STYLE = {
+    "controller": ("#ddf4ff", "#0969da", "🎮", "Controller 层"),
+    "service":    ("#dafbe1", "#1a7f37", "⚙️", "Service 层"),
+    "mapper":     ("#fff5d6", "#bf8700", "🗃", "Mapper 层"),
+    "dao":        ("#fff5d6", "#bf8700", "🗃", "DAO 层"),
+    "cross-layer":("#ffebe9", "#cf222e", "🔗", "跨层问题"),
+    "other":      ("#eff1f3", "#6e7681", "🧩", "其他"),
 }
 
 VERDICT_STYLE = {
@@ -206,6 +216,182 @@ def render_worker_summary_card(workers: dict) -> str:
 
 
 
+def render_call_graph_section(data: dict) -> str:
+    """渲染调用链审查 section (仅 call-graph-review 模式有数据) - (v1.9+) 多入口"""
+    cgs = data.get("call_graph_summary") or {}
+    if not cgs:
+        return ""
+
+    # (v1.9+) 多入口适配
+    entries = cgs.get("entries") or ([cgs["entry"]] if cgs.get("entry") else [])
+    entry_count = len(entries)
+    total = cgs.get("total_methods", 0)
+    by_layer = cgs.get("by_layer") or {}
+    issues_by_layer = cgs.get("issues_by_layer") or {}
+    shared_nodes = cgs.get("shared_nodes") or []
+    shared_count = cgs.get("shared_method_count", len(shared_nodes))
+    by_entry_node_count = cgs.get("by_entry_node_count") or {}
+    narrative = cgs.get("narrative", "")
+    mermaid_diagram = cgs.get("mermaid_diagram", "")
+    per_entry_findings = cgs.get("per_entry_findings") or {}   # entry_fqn -> [finding_id]
+
+    # 入口 chip 展示
+    entry_chips = ""
+    if entry_count == 1:
+        entry_chips = f'<code>{esc(entries[0])}</code>'
+    else:
+        chip_items = []
+        for e in entries:
+            node_count = by_entry_node_count.get(e, "-")
+            chip_items.append(
+                f'<span class="entry-chip">'
+                f'<code>{esc(e)}</code>'
+                f'<small style="color:#6e7681;"> ({esc(node_count)} 方法)</small>'
+                f'</span>'
+            )
+        entry_chips = " ".join(chip_items)
+
+    # 层级统计卡片
+    layer_cards = []
+    for layer, count in by_layer.items():
+        if count <= 0:
+            continue
+        bg, color, icon, label = LAYER_STYLE.get(layer, LAYER_STYLE["other"])
+        layer_cards.append(
+            f'<div class="card" style="background:{bg};border-left:4px solid {color};">'
+            f'<div class="num" style="color:{color};">{count}</div>'
+            f'<div class="lbl">{icon} {label}</div></div>'
+        )
+
+    # 按层归类的 issue id 列表
+    issue_rows = []
+    for layer in ("controller", "service", "mapper", "dao", "cross-layer", "other"):
+        ids = issues_by_layer.get(layer) or []
+        if not ids:
+            continue
+        bg, color, icon, label = LAYER_STYLE.get(layer, LAYER_STYLE["other"])
+        ids_html = " ".join(f'<code>{esc(i)}</code>' for i in ids[:30])
+        more = f' <span style="color:#6e7681;">...还有 {len(ids)-30} 项</span>' if len(ids) > 30 else ""
+        issue_rows.append(
+            f'<tr><td><span class="layer-pill" style="background:{bg};color:{color};">'
+            f'{icon} {esc(label)}</span></td>'
+            f'<td><strong>{len(ids)}</strong> 项</td>'
+            f'<td style="font-size:12px;">{ids_html}{more}</td></tr>'
+        )
+
+    # (v1.9+) 共享节点区
+    shared_section = ""
+    if entry_count >= 2 and shared_nodes:
+        rows = []
+        for sn in shared_nodes:
+            if isinstance(sn, dict):
+                fqn = sn.get("fqn", "?")
+                origins = sn.get("entry_origins") or []
+                layer = sn.get("layer", "other")
+            else:
+                fqn = sn
+                origins = []
+                layer = "other"
+            bg, color, icon, label = LAYER_STYLE.get(layer, LAYER_STYLE["other"])
+            origins_html = " ".join(f'<code>{esc(o)}</code>' for o in origins)
+            rows.append(
+                f'<tr>'
+                f'<td><code style="background:#ffebe9;color:#cf222e;font-weight:600;">{esc(fqn)}</code></td>'
+                f'<td><span class="layer-pill" style="background:{bg};color:{color};">{icon} {esc(label)}</span></td>'
+                f'<td>{origins_html or "<em>-</em>"}</td>'
+                f'</tr>'
+            )
+        shared_section = f'''
+<h3>⚠️ 共享节点 ({shared_count} 个, 跨入口副作用风险点)</h3>
+<div class="callout callout-warn">
+  <strong>共享节点</strong>是被 2+ 入口调用的方法, 业务行为必须同时满足所有入口的预期。
+  business-flow worker 已重点审查此类节点。
+</div>
+<table>
+<thead><tr><th>共享方法 FQN</th><th>层级</th><th>来自入口</th></tr></thead>
+<tbody>{''.join(rows)}</tbody>
+</table>
+'''
+
+    # (v1.9+) 按入口分章 section (仅多入口时)
+    per_entry_section = ""
+    if entry_count >= 2:
+        chunks = []
+        for idx, entry in enumerate(entries):
+            findings_ids = per_entry_findings.get(entry, [])
+            ids_html = " ".join(f'<code>{esc(i)}</code>' for i in findings_ids[:20]) if findings_ids else '<em style="color:#6e7681;">无 finding</em>'
+            more = f' <span style="color:#6e7681;">...还有 {len(findings_ids)-20} 项</span>' if len(findings_ids) > 20 else ""
+            chunks.append(f'''
+<details open style="margin:10px 0;padding:14px 16px;background:#fff;border-radius:8px;border-left:4px solid #0969da;">
+  <summary style="cursor:pointer;font-weight:600;font-size:15px;">
+    入口 {idx + 1}: <code>{esc(entry)}</code>
+    <span style="color:#6e7681;font-size:13px;font-weight:400;"> · {esc(by_entry_node_count.get(entry, "-"))} 方法</span>
+  </summary>
+  <div style="margin-top:10px;font-size:13px;">
+    <strong>本入口涉及 finding</strong>: {ids_html}{more}
+  </div>
+</details>
+''')
+        per_entry_section = f'''
+<h3>📚 按入口分章</h3>
+{''.join(chunks)}
+'''
+
+    mermaid_block = ""
+    if mermaid_diagram:
+        legend = ""
+        if entry_count >= 2:
+            legend = ('<p style="font-size:12px;color:#6e7681;">'
+                      '🔴 红框节点 = 共享方法 (被 2+ 入口调用) · '
+                      '梯形节点 = 入口方法 · '
+                      '矩形节点 = 普通方法</p>')
+        mermaid_block = f'''
+<h3>🌳 调用链可视化</h3>
+{legend}
+<div class="mermaid">
+{esc(mermaid_diagram)}
+</div>
+'''
+
+    header_callout = (
+        f'<div class="callout callout-info">'
+        f'<strong>入口 ({entry_count} 个)</strong>: {entry_chips} · '
+        f'<strong>追溯深度</strong>: {esc(cgs.get("depth", "-"))} · '
+        f'<strong>共追到</strong> {total} 个方法 / {cgs.get("total_edges", "-")} 条调用边'
+        + (f' · <strong style="color:#cf222e;">{shared_count} 共享节点</strong>' if shared_count else '')
+        + '</div>'
+    )
+
+    return f'''
+<section id="call-graph">
+<h2>🔗 调用链审查 (call-graph-review{" · 多入口" if entry_count >= 2 else ""})</h2>
+
+{header_callout}
+
+<h3>按层级分布</h3>
+<div class="kpi">{''.join(layer_cards) if layer_cards else '<div class="empty-section">无层级数据</div>'}</div>
+
+{shared_section}
+
+<h3>按层归类的问题分布</h3>
+<table>
+<thead><tr><th>层级</th><th>问题数</th><th>finding ID</th></tr></thead>
+<tbody>{''.join(issue_rows) if issue_rows else '<tr><td colspan="3" class="empty-section">无按层归类信息</td></tr>'}</tbody>
+</table>
+
+{per_entry_section}
+
+{mermaid_block}
+
+<h3>链路健康度叙述</h3>
+<div class="callout callout-warn">
+{esc(narrative) if narrative else "(仲裁者未提供链路叙述)"}
+</div>
+
+</section>
+'''
+
+
 def render_html(data: dict) -> str:
     run_id = data.get("run_id", "unknown")
     verdict = data.get("verdict", "needs_human")
@@ -299,6 +485,10 @@ th {{ background: #f6f8fa; font-weight: 600; }}
 .callout-warn {{ background: #fff8c5; border-left-color: #bf8700; }}
 .callout-danger {{ background: #ffebe9; border-left-color: #cf222e; }}
 .empty-section {{ color: #6e7681; font-style: italic; padding: 12px 0; }}
+.layer-pill {{ padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; display: inline-block; }}
+.mermaid {{ background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); margin: 16px 0; text-align: center; }}
+.entry-chip {{ display: inline-block; background: #ddf4ff; color: #0969da; padding: 4px 10px; border-radius: 6px; margin: 2px 4px 2px 0; font-size: 13px; }}
+.entry-chip code {{ background: transparent; color: inherit; padding: 0; }}
 .worker-summary {{ margin: 20px 0; }}
 .worker-cards {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 16px 0; }}
 .worker-card {{ background: #fff; border: 1px solid #d0d7de; border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }}
@@ -324,6 +514,7 @@ th {{ background: #f6f8fa; font-weight: 600; }}
 <a href="#stats">📈 统计汇总</a>
 <a href="#workers-summary">🎭 使用的 Worker</a>
 <a href="#workers">🤖 Worker 详细表现</a>
+{('<a href="#call-graph">🔗 调用链审查</a>' if data.get('call_graph_summary') else '')}
 <a href="#must-fix">🚨 必须修复 ({len(must_fix)})</a>
 <a href="#should-fix">⚠️ 建议修复 ({len(should_fix)})</a>
 <a href="#consider">💡 可考虑 ({len(consider)})</a>
@@ -388,6 +579,8 @@ th {{ background: #f6f8fa; font-weight: 600; }}
 </p>
 </section>
 
+{render_call_graph_section(data)}
+
 <section id="must-fix">
 <h2>🚨 必须修复 (Must Fix) - {len(must_fix)} 项</h2>
 {''.join(render_finding(f, i+1) for i, f in enumerate(must_fix)) if must_fix else '<div class="empty-section">✅ 没有必须修复的问题</div>'}
@@ -422,7 +615,11 @@ th {{ background: #f6f8fa; font-weight: 600; }}
 
 </main>
 
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
 <script>
+if (typeof mermaid !== 'undefined') {{
+  mermaid.initialize({{ startOnLoad: true, theme: 'default', flowchart: {{ curve: 'basis' }} }});
+}}
 const links = document.querySelectorAll('.toc a');
 const sections = document.querySelectorAll('section[id]');
 const observer = new IntersectionObserver((entries) => {{

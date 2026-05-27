@@ -7,6 +7,112 @@
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-05-22
+
+### 🔗 新增 - 多入口合并调用链审查
+
+针对"一次 PR 改动多个 Controller 方法 / 跨 Controller / HTTP+Job 共用底层"等场景, 支持单条命令传入多个入口,
+构建**合并的调用链图**并自动识别**共享节点**, 用于发现跨入口副作用串扰类问题 (v1.8 单入口模式无法发现)。
+
+#### 新增 (Added)
+- **`scripts/lib/call_graph.py`** 多入口支持:
+  - `CallGraph.entries: list[str]` 替代单一 `entry` (`entry` 属性保留为兼容)
+  - `MethodNode.callers` / `MethodNode.entry_origins` 新增字段
+  - `CallGraphBuilder.build_multi(entries)` 主路径, 共享 visited 集 BFS
+  - `_propagate_origins()` 反向传播确保 entry_origins 闭包完整
+  - `_compute_per_entry_subgraphs()` 为每个入口截取独立子图
+  - `shared_nodes` 列表自动统计被 2+ 入口共享的节点
+  - Mermaid 共享节点用红粗框 + ⚠×N 标注, 入口节点用梯形
+- **`scripts/lib/intent_parser.py`** 多方法自然语言识别:
+  - `_extract_multi_methods()` 识别 `/ 、 , + 和` 5 种分隔符
+  - 支持 "OrderController 的 create / cancel / refund" 中文写法 (类与方法间有"的/中/里")
+  - 多 FQN 自动收集为 entries list
+  - **≥2 个方法自动切到 entry 模式**, 不再强依赖"入口/调用链"等 hint
+- **`scripts/prompts/prompt-business-flow.md`** 新增**维度 7: 共享节点副作用串扰**:
+  - ThreadLocal / static / 实例字段跨入口污染
+  - SecurityContext / RequestContext 在 Job 入口下失效
+  - 入参范围假设冲突 (单条 vs 批量)
+  - @Transactional 传播级别冲突
+  - 副作用顺序假设差异
+- **`commands/bee-review.md`** CLI 支持:
+  - `--entry` 可重复指定, 多入口构建合并调用链
+  - `--entries A,B,C` 逗号分隔便捷写法 (与 `--entry` 互斥)
+  - 入口上限 10 个, 超出报错并建议拆分
+- **`scripts/lib/render_html.py`** 多入口可视化:
+  - 多入口时 header 用 chip 列出每个入口 + 方法数
+  - 新增"⚠️ 共享节点"独立区块, 表格列出每个共享方法的层级 + 来源入口
+  - Mermaid 图共享节点红框高亮 + ⚠×N 标注
+  - "按入口分章" 折叠区, 列出每个入口涉及的 finding IDs
+
+#### 修改 (Changed)
+- `agents/bee-orchestrator.md`: Step 4.6 调用 call_graph.py 时拼装多 `--entry` 参数; meta.json 写入 entries list + shared_method_count
+- `agents/bee-orchestrator.md`: Step 5C 显式给 worker 喂 entries 列表 + shared_nodes 列表 + 5 个跨入口检查清单
+- `agents/bee-orchestrator.md`: business-flow worker 在 entry_count≥2 时升级模型为 Opus (跨入口推理复杂度更高)
+- `scripts/lib/call_graph.py`: `--max-nodes` 默认从 80 提升到 100, 适应多入口场景
+- `scripts/lib/call_graph.py`: 噪音过滤补充, 边集自动去重
+
+#### 设计要点 (5 项关键决策, 均按推荐方案实施)
+- ✅ **入口数量硬上限 10**: 防止上下文爆炸; 超出报错并建议拆分多次审查
+- ✅ **共享节点不重复展开**: BFS 遇到已访问节点仅累加 origin, 不重复展开下游; 由 `_propagate_origins()` 兜底确保 entry_origins 闭包完整
+- ✅ **HTML 按入口分章**: 共享节点单列 + 每个入口独立 details 折叠, 用户阅读体验更好
+- ✅ **worker prompt 显式喂共享节点**: shared_nodes 列表 + 5 个检查清单显式注入, 不让 worker 自己从 graph 推理
+- ✅ **单入口统一走 build_multi([entry])**: 不保留双代码路径, 避免分裂; `CallGraph.entry` 属性保留为 `entries[0]` 兼容
+
+#### 验证
+- 单入口回归: UserController.getUser → 3 方法 / 0 共享 ✅
+- 多入口 fixture: getUser + createUser → 7 方法 / 1 共享节点 (UserMapper.selectById) ✅
+- 真实项目 media: PhotoController.countList + list → 25 方法 / **5 共享节点** ✅
+  - 包含真业务共享: `PhotoServiceImpl.richCondition` (查询条件预处理)
+  - PhotoConvertor 2 个共享方法 (请求参数转换 + 过滤)
+- 自然语言 9 个场景全通过 (单/多方法 × FQN/短形式 × 5 种分隔符)
+
+#### 已知限制 (v1.10 计划)
+- 方法节点 key 只用方法名, 不支持参数感知 → 重载方法 (如 ResponseVO.fail() / fail(String)) 映射到同一节点, 产生自环 (业务影响小, 但拓扑图略失真)
+- 多入口必须在同一 project_root, 跨项目入口暂不支持
+- 仅 Java/Spring/MyBatis 项目支持多入口, 其他语言保持单入口能力
+
+## [1.8.0] - 2026-05-22
+
+### 🔗 新增 - 调用链审查模式 (call-graph-review)
+
+针对"修改了 Controller 入口方法, 需要把 Service/Dao 都拉进来一起审"的场景,
+新增端到端调用链追踪与业务链路审查能力。
+
+#### 新增 (Added)
+- **`scripts/lib/call_graph.py`** (~600 行) - Java 调用链提取器
+  - 基于 javalang AST + Spring DI 启发式
+  - 自动识别 `@Autowired/@Resource/构造器注入` 字段类型
+  - 接口 → @Service/@Component 实现类自动定位
+  - MyBatis Mapper 接口 → XML SQL 自动关联
+  - 跨层调用追踪 (Controller → Service → Mapper / Dao)
+  - 内置噪音过滤 (logger / Utils / POJO getter/setter)
+  - 输出: `call_graph.json` + `code-input.md` + Mermaid 流程图
+- **`scripts/prompts/prompt-business-flow.md`** - 业务链路审查 worker prompt
+  - 专审 跨层一致性: 参数透传 / 事务边界 / 异常传播 / SQL-Java 类型匹配
+  - 仅在 `call-graph-review` 模式下启用
+- **新命令参数**: `/bee-review --entry <FQN>` `--trace-depth <N>` `--max-call-nodes <N>`
+- **新自然语言入口**: "审查 com.xxx.Foo.bar", "沿着 XxxController.method 一路追到 dao"
+
+#### 修改 (Changed)
+- `commands/bee-review.md`: 新增 Step 2.5 (Controller 启发式询问) + Step 3.5 (entry 解析)
+- `agents/bee-orchestrator.md`: 新增 review_mode = call-graph-review + Step 4.6 调用链构建
+- `agents/bee-arbiter.md`: 新增按层归类 + cross-layer findings 优先级提升
+- `scripts/lib/intent_parser.py`: 新增 `entry` 模式 + `call_graph` / `call_graph_deep` modifiers
+- `scripts/lib/aggregator.py`: 识别 business-flow role (critical 级专家); 修复 stem 推断含 `-` 命名
+- `scripts/lib/render_html.py`: 新增调用链审查 section + Mermaid 可视化 (CDN)
+- `scripts/lib/health-check.sh`: 检测 javalang 依赖
+
+#### 设计要点
+- ✅ entry 模式与原有 file/method/dir/diff/pr 模式完全正交, 不破坏向后兼容
+- ✅ 噪音过滤后, 真实项目 (media/PhotoController) 未解析率从 80% 降到 4%
+- ✅ Service 接口注入自动跳到 Impl, 无需用户手动指定
+- ✅ 默认深度 3, 最大节点 80, 防止上下文爆炸
+- ✅ business-flow worker 与 logic worker 并行运行, 视角互补
+
+#### 依赖
+- 需要 `javalang` Python 包: `pip3 install --user --break-system-packages javalang`
+- 仅 Java + Spring + MyBatis 项目支持 (其他语言走原有模式)
+
 ## [1.7.0] - 2026-05-20
 
 ### ✨ 新增 - Worker 可用性主动检测

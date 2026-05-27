@@ -70,6 +70,11 @@
 ```json
 {
   "role": "performance",
+  "investigation": {
+    "files_read": ["src/user/UserListService.java", "src/user/OrderDao.java"],
+    "symbols_searched": ["getUserList", "countByUserId", "findAll"],
+    "reasoning_chain": "看到循环体内逐用户查订单数, 估算 N 用户产生 N+1 次 DB 查询, 判定典型 N+1。"
+  },
   "findings": [
     {
       "id": "f-001",

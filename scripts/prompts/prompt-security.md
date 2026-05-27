@@ -67,6 +67,11 @@
 ```json
 {
   "role": "security",
+  "investigation": {
+    "files_read": ["src/auth/LoginController.java", "src/auth/UserMapper.xml"],
+    "symbols_searched": ["LoginController", "executeQuery", "PreparedStatement"],
+    "reasoning_chain": "顺登录入口查到 SQL 拼接处, 确认 username 未经预编译直接进 SQL, 判定可注入。"
+  },
   "findings": [
     {
       "id": "f-001",

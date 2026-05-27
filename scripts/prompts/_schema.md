@@ -16,6 +16,11 @@
 ```json
 {
   "role": "security | maintainability | logic | performance | adversary",
+  "investigation": {
+    "files_read": ["你实际读过的文件相对路径"],
+    "symbols_searched": ["你实际搜过的类名/方法名/关键词"],
+    "reasoning_chain": "你的调查与推理过程 (≤5 句, 说明你怎么得出这些结论)"
+  },
   "findings": [
     {
       "id": "f-001",
@@ -38,6 +43,10 @@
 
 ## 字段说明
 
+- **investigation** (强制, 顶层): 自报你这次审查的工作量, **缺失即视为"未干活"(schema_violation)**
+  - `files_read`: 你实际打开/读取过的文件 (相对路径数组, 没读任何文件就给 `[]` 但要慎重)
+  - `symbols_searched`: 你检索过的类名/方法名/关键词数组
+  - `reasoning_chain`: ≤5 句话说明你的调查路径与判断依据 (不是复述 findings, 而是"我怎么查的")
 - **severity**:
   - `critical`: 数据丢失/泄漏、安全漏洞、生产宕机、不可逆错误
   - `major`: 业务逻辑错误、明显性能瓶颈、可能引发故障
@@ -54,10 +63,12 @@
 1. **关注代码本身**: 这段代码有没有 bug、漏洞、坏味道
 2. **不要被 diff 格式误导**: 即使输入是 diff, 也要审查整段代码逻辑
 3. **业务/逻辑错误优先**: 数据丢失、并发问题、业务规则错误 > 风格
-4. **如果没有发现问题**: 返回 `{"role": "...", "findings": []}`
+4. **如果没有发现问题**: 仍要返回 `investigation`, findings 给空数组: `{"role": "...", "investigation": {...}, "findings": []}`
 5. **不要重复**: 同一行同一问题只报告一次
 6. **不要超出角色范围**: 只关注你被分配的维度
 7. **必须是合法 JSON**: 不要在 JSON 之外添加任何文字
+8. **investigation 强制**: 必须如实填写 `investigation` (读了哪些文件/搜了哪些符号/怎么推理), 缺失或留空即被判定为"未真正审查", 整份报告会被标记 schema_violation
+9. **文件读取范围 (R2-5)**: 优先只读**本次变更涉及的文件** + 项目配置(pom.xml/package.json 等) + CLAUDE.md/README。确需读其他文件辅助理解时可以读, 但**务必如实记入 `investigation.files_read`** —— 留痕会被反查审计, 读了范围外文件需在 reasoning_chain 说明理由
 
 ## 关于输入格式
 

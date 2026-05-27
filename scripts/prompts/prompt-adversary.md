@@ -79,6 +79,11 @@
 ```json
 {
   "role": "adversary",
+  "investigation": {
+    "files_read": ["src/order/IdempotentOrderService.java"],
+    "symbols_searched": ["idempotentKey", "currentTimeMillis"],
+    "reasoning_chain": "盯住幂等键构造, 设想时钟回拨/跨时区/批量重试等他人易漏的边界, 构造重复订单场景。"
+  },
   "findings": [
     {
       "id": "f-001",
