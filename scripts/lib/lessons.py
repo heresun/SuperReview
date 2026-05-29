@@ -127,6 +127,8 @@ def distill(run_dir: Path, base_dir: Path | None, config: dict) -> dict:
     cache: dict[tuple[str, str], dict] = {}
     touched: set[tuple[str, str]] = set()
     stats = {"distilled": 0, "decayed": 0, "skipped_runs": 0}
+    # 本次变化集 (供 render_html 渲染 "经验库本次变化")
+    diff: dict[str, list] = {"new": [], "reinforced": [], "decayed": [], "retired": []}
 
     def get_ledger(pkey: str, role: str) -> dict:
         key = (pkey, role)
@@ -167,19 +169,36 @@ def distill(run_dir: Path, base_dir: Path | None, config: dict) -> dict:
                     "last_seen": _now(),
                     "status": "active",
                 }
+                diff["new"].append({"signature": sig, "title": f.get("title"), "role": role,
+                                    "project": pkey, "weight": inc, "hits": 1,
+                                    "cwe": f.get("cwe"), "severity": f.get("severity")})
             else:
+                w_before = rec.get("weight", 0)
                 rec["hits"] = rec.get("hits", 0) + 1
-                rec["weight"] = round(rec.get("weight", 0) + inc, 2)
+                rec["weight"] = round(w_before + inc, 2)
                 rec["last_seen"] = _now()
                 rec["status"] = "active"  # 复现可复活
+                diff["reinforced"].append({"signature": sig, "title": rec.get("title"), "role": role,
+                                            "project": pkey, "weight_before": w_before,
+                                            "weight_after": rec["weight"], "hits": rec["hits"],
+                                            "cwe": rec.get("cwe")})
             stats["distilled"] += 1
             touched.add((pkey, role))
         elif decision == "false_positive":
             if rec is not None:
-                rec["weight"] = round(rec.get("weight", 0) - dec, 2)
+                w_before = rec.get("weight", 0)
+                rec["weight"] = round(w_before - dec, 2)
                 rec["last_seen"] = _now()
-                if rec["weight"] <= floor:
+                became_retired = rec["weight"] <= floor
+                if became_retired:
                     rec["status"] = "retired"  # 反向衰减到底
+                entry = {"signature": sig, "title": rec.get("title"), "role": role,
+                         "project": pkey, "weight_before": w_before,
+                         "weight_after": rec["weight"], "cwe": rec.get("cwe"),
+                         "status_after": rec.get("status", "active")}
+                diff["decayed"].append(entry)
+                if became_retired:
+                    diff["retired"].append(entry)
                 stats["decayed"] += 1
                 touched.add((pkey, role))
 
@@ -190,6 +209,19 @@ def distill(run_dir: Path, base_dir: Path | None, config: dict) -> dict:
         if run_id not in runs:
             runs.append(run_id)
         save_lessons(lessons_file(pkey, role), ledger)
+
+    # 写本次变化集供 render_html 使用 (失败不阻塞)
+    try:
+        diff_dir = run_dir / "report"
+        diff_dir.mkdir(parents=True, exist_ok=True)
+        (diff_dir / "lessons_diff.json").write_text(
+            json.dumps({"run_id": run_id, "generated_at": _now(),
+                        "stats": stats, **diff},
+                       ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+    except Exception as e:
+        print(f"[WARN] 写 lessons_diff.json 失败 (不阻塞): {e}", file=sys.stderr)
 
     print(f"🧠 经验蒸馏: 确认 {stats['distilled']} / 衰减 {stats['decayed']} "
           f"(写入 {len(touched)} 个 项目×角色 经验库)")

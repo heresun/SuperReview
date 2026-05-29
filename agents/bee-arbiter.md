@@ -164,4 +164,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/lib/render_html.py" \
      "${RUN_DIR}/report/final.json" \
      --output "${RUN_DIR}/report/final.html"
    ```
+   > **v2.1+ 增强**: render_html 自动读取整个 run 目录 (final/aggregated/manifest/bundle/prompts/raw/findings/lessons_diff), 单份 HTML 同时呈现:
+   > - **Part I · 决策层** (展开): verdict / 🚦 Quality Gate 警示带 / 💚 Worker 健康仪表盘 / findings 卡 (含 needs_human 标记 + evidence_check 状态 + 真实代码片段 ±3 行 + schema 归一化记录) / 仲裁理由 / 下一步
+   > - **Part II · 审计层** (默认折叠): 🔬 Per-Worker 详情 (健康因子全展 + 注入的 ContextBundle + 实际下发 prompt + CLI 原始 stdout + 全量原始 findings 含被过滤的) / 🧠 经验库本次变化 / 🔏 manifest 留痕 SHA256 总账 / Worker 表汇总
+   >
+   > 一份 HTML 同时支持「人工快速决策」与「留底审计」, 无需翻阅多个文件。辅助文件缺失时优雅降级。
 9. 返回简短总结（≤200 字）给 orchestrator, **必须告知 HTML 报告路径**
