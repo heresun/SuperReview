@@ -79,16 +79,19 @@ MAX_CODE_BYTES = 200_000           # 抓取源码片段时单文件读取上限
 MAX_FILE_BYTES_DEFAULT = 60000     # 默认嵌入文本上限 (bundle.l*.md 等)
 
 
-def _safe_load_json(p: Path) -> dict:
+def _safe_load_json(p: Path, warnings: list | None = None) -> dict:
     try:
         if p.exists():
             return json.loads(p.read_text(encoding="utf-8"))
     except Exception as e:
-        print(f"[WARN] 读 {p.name} 失败 (降级跳过): {e}", file=sys.stderr)
+        msg = f"读取 {p.name} 失败 (文件存在但解析出错, 已降级跳过): {e}"
+        print(f"[WARN] {msg}", file=sys.stderr)
+        if warnings is not None:
+            warnings.append(msg)
     return {}
 
 
-def _safe_load_text(p: Path, max_bytes: int = MAX_FILE_BYTES_DEFAULT) -> tuple[str, bool]:
+def _safe_load_text(p: Path, max_bytes: int = MAX_FILE_BYTES_DEFAULT, warnings: list | None = None) -> tuple[str, bool]:
     """返回 (text, truncated)。"""
     try:
         if not p.exists():
@@ -97,27 +100,38 @@ def _safe_load_text(p: Path, max_bytes: int = MAX_FILE_BYTES_DEFAULT) -> tuple[s
         with p.open("r", encoding="utf-8", errors="replace") as f:
             data = f.read(max_bytes)
         return data, (size > max_bytes)
-    except Exception:
+    except Exception as e:
+        msg = f"读取 {p.name} 失败 (文件存在但读取出错, 已降级跳过): {e}"
+        print(f"[WARN] {msg}", file=sys.stderr)
+        if warnings is not None:
+            warnings.append(msg)
         return "", False
 
 
 def load_run_data(final_path: Path) -> dict:
     """聚合 run 目录下所有渲染所需数据。final_path 是 <run-dir>/report/final.json (或类似)。
     缺文件优雅降级 — 任何子部分缺失只影响对应章节, 不影响整体渲染。"""
+    warnings: list[str] = []
     final_path = Path(final_path).expanduser().resolve()
-    final = _safe_load_json(final_path)
+    final = _safe_load_json(final_path, warnings)
     # 反推 run_dir = .../report/final.json 上两级
     run_dir = final_path.parent.parent if final_path.parent.name == "report" else final_path.parent
 
-    meta = _safe_load_json(run_dir / "context" / "meta.json")
-    aggregated = _safe_load_json(run_dir / "report" / "aggregated.json")
-    manifest = _safe_load_json(run_dir / "manifest.json")
-    lessons_diff = _safe_load_json(run_dir / "report" / "lessons_diff.json")
-    bundle = _safe_load_json(run_dir / "context" / "bundle.json")
+    meta = _safe_load_json(run_dir / "context" / "meta.json", warnings)
+    aggregated = _safe_load_json(run_dir / "report" / "aggregated.json", warnings)
+    manifest = _safe_load_json(run_dir / "manifest.json", warnings)
+    lessons_diff = _safe_load_json(run_dir / "report" / "lessons_diff.json", warnings)
+    bundle = _safe_load_json(run_dir / "context" / "bundle.json", warnings)
+
+    # 关键审计文件缺失 (非解析失败, 而是根本不存在) → info 级提示, 让用户知道审计区为何降级
+    if not aggregated and not (run_dir / "report" / "aggregated.json").exists():
+        warnings.append("未找到 aggregated.json — 健康分/质量警示带/per-worker 审计将降级 (可能是旧版 run 或仅有 final.json)")
+    if not manifest and not (run_dir / "manifest.json").exists():
+        warnings.append("未找到 manifest.json — 留痕 SHA256 总账将降级")
 
     # 上下文 markdown (供审计层展示原文)
-    l0_md, _ = _safe_load_text(run_dir / "context" / "bundle.l0.md")
-    l2_md, l2_trunc = _safe_load_text(run_dir / "context" / "bundle.l2.md", MAX_PROMPT_EMBED)
+    l0_md, _ = _safe_load_text(run_dir / "context" / "bundle.l0.md", warnings=warnings)
+    l2_md, l2_trunc = _safe_load_text(run_dir / "context" / "bundle.l2.md", MAX_PROMPT_EMBED, warnings)
 
     # 找所有 worker role (从 aggregated.workers 或 findings/ 推断)
     workers_meta = aggregated.get("workers") or final.get("workers") or {}
@@ -172,7 +186,22 @@ def load_run_data(final_path: Path) -> dict:
         "raw_text": raw_text,
         "run_dir": run_dir,
         "project_root": project_root,
+        "load_warnings": warnings,
     }
+
+
+def render_load_warnings(warnings: list) -> str:
+    """v2.1: 数据加载告警浮现到 HTML 顶部 (无告警时不显示)。"""
+    if not warnings:
+        return ""
+    items = ''.join(f'<li>{esc(w)}</li>' for w in warnings)
+    return (f'<section id="load-warnings" style="background:#fbe9dc;border:1px solid #c95a1e;'
+            f'border-left:5px solid #c95a1e;border-radius:8px;padding:14px 20px;margin:16px 0;">'
+            f'<h3 style="margin:0 0 8px;font-size:15px;color:#c95a1e;">⚠️ 报告数据加载提示 '
+            f'({len(warnings)} 项)</h3>'
+            f'<ul style="margin:0;padding-left:20px;font-size:13px;color:#5a3f10;">{items}</ul>'
+            f'<p style="margin:8px 0 0;font-size:12px;color:#7a6b4f;">'
+            f'以上文件未能加载, 对应报告区块已降级。本提示仅在加载异常时出现。</p></section>')
 
 
 def read_code_snippet(project_root: Path | None, file_rel: str, line_range, ctx: int = 3) -> dict:
@@ -1009,6 +1038,7 @@ def render_html(bundle: dict) -> str:
 
     # 预渲染各审计段 (即使为空也返回安全占位)
     alerts_html = render_quality_alerts(quality_gate)
+    load_warnings_html = render_load_warnings(bundle.get("load_warnings") or [])
     health_html = render_health_dashboard(worker_audit)
     audit_blocks = render_per_worker_audit(bundle)
     lessons_html = render_lessons_diff(lessons_diff)
@@ -1156,6 +1186,8 @@ th {{ background: #f6f8fa; font-weight: 600; }}
   <div class="verdict-meta">verdict = <code>{esc(verdict)}</code></div>
 </div>
 </section>
+
+{load_warnings_html}
 
 {alerts_html}
 

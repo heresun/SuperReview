@@ -33,6 +33,28 @@ def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _days_since(iso_str: str | None) -> float | None:
+    """距 iso_str (last_seen) 至今的天数; 解析失败返回 None。"""
+    if not iso_str:
+        return None
+    try:
+        dt = datetime.strptime(iso_str, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        return (datetime.now(timezone.utc) - dt).total_seconds() / 86400.0
+    except Exception:
+        return None
+
+
+def _effective_weight(rec: dict, halflife_days: float) -> float:
+    """时间衰减后的有效权重 (R3-7): weight * 0.5^(days/halflife)。halflife<=0 关闭衰减。"""
+    w = rec.get("weight", 0) or 0
+    if not halflife_days or halflife_days <= 0:
+        return float(w)
+    days = _days_since(rec.get("last_seen"))
+    if days is None or days <= 0:
+        return float(w)
+    return float(w) * (0.5 ** (days / halflife_days))
+
+
 # ---------------- 签名 (Q3-G 精确签名) ----------------
 
 def normalize_keywords(title: str, top: int = 6) -> list[str]:
@@ -115,6 +137,7 @@ def distill(run_dir: Path, base_dir: Path | None, config: dict) -> dict:
     inc = lcfg.get("weight_increment", 1.0)
     dec = lcfg.get("decay_decrement", 1.0)
     floor = lcfg.get("retire_floor", 0.0)
+    age_retire_days = lcfg.get("age_retire_days", 90)
 
     final_f = run_dir / "report" / "final.json"
     if not final_f.exists():
@@ -126,14 +149,32 @@ def distill(run_dir: Path, base_dir: Path | None, config: dict) -> dict:
     # 按 (pkey, role) 缓存已加载的经验库, 末尾统一写盘
     cache: dict[tuple[str, str], dict] = {}
     touched: set[tuple[str, str]] = set()
-    stats = {"distilled": 0, "decayed": 0, "skipped_runs": 0}
+    stats = {"distilled": 0, "decayed": 0, "skipped_runs": 0, "aged_retired": 0}
     # 本次变化集 (供 render_html 渲染 "经验库本次变化")
     diff: dict[str, list] = {"new": [], "reinforced": [], "decayed": [], "retired": []}
 
     def get_ledger(pkey: str, role: str) -> dict:
         key = (pkey, role)
         if key not in cache:
-            cache[key] = load_lessons(lessons_file(pkey, role))
+            led = load_lessons(lessons_file(pkey, role))
+            # 时间衰减扫描 (R3-7): 超 age_retire_days 未复现的 active 经验自动 retired
+            if age_retire_days and age_retire_days > 0:
+                for sig, rec in led.get("lessons", {}).items():
+                    if rec.get("status") != "active":
+                        continue
+                    days = _days_since(rec.get("last_seen"))
+                    if days is not None and days > age_retire_days:
+                        rec["status"] = "retired"
+                        rec["retired_reason"] = f"aged_out ({int(days)}d > {age_retire_days}d 未复现)"
+                        stats["aged_retired"] += 1
+                        diff["retired"].append({"signature": sig, "title": rec.get("title"),
+                                                "role": role, "project": pkey,
+                                                "weight_before": rec.get("weight"),
+                                                "weight_after": rec.get("weight"),
+                                                "cwe": rec.get("cwe"),
+                                                "status_after": "retired", "reason": "aged_out"})
+                        touched.add(key)
+            cache[key] = led
         return cache[key]
 
     for f in _iter_final_findings(final):
@@ -223,8 +264,8 @@ def distill(run_dir: Path, base_dir: Path | None, config: dict) -> dict:
     except Exception as e:
         print(f"[WARN] 写 lessons_diff.json 失败 (不阻塞): {e}", file=sys.stderr)
 
-    print(f"🧠 经验蒸馏: 确认 {stats['distilled']} / 衰减 {stats['decayed']} "
-          f"(写入 {len(touched)} 个 项目×角色 经验库)")
+    print(f"🧠 经验蒸馏: 确认 {stats['distilled']} / 衰减 {stats['decayed']} / "
+          f"超时淘汰 {stats.get('aged_retired', 0)} (写入 {len(touched)} 个 项目×角色 经验库)")
     return stats
 
 
@@ -234,20 +275,33 @@ def inject(base_dir: Path, role: str, config: dict) -> str:
     lcfg = config.get("lessons", {}) if config else {}
     top_n = lcfg.get("inject_top_n", 8)
     min_w = lcfg.get("min_weight_to_inject", 2.0)
+    halflife = lcfg.get("age_halflife_days", 30)
+    retire_days = lcfg.get("age_retire_days", 90)
     pkey = project_key(base_dir, base_dir)
     ledger = load_lessons(lessons_file(pkey, role))
-    active = [r for r in ledger.get("lessons", {}).values()
-              if r.get("status") == "active" and r.get("weight", 0) >= min_w]
-    active.sort(key=lambda r: r.get("weight", 0), reverse=True)
-    active = active[:top_n]
-    if not active:
+    # 时间衰减 (R3-7): 用有效权重过滤+排序; 超 age_retire_days 未复现的视为已淘汰不注入
+    candidates: list[tuple[float, dict]] = []
+    for r in ledger.get("lessons", {}).values():
+        if r.get("status") != "active":
+            continue
+        days = _days_since(r.get("last_seen"))
+        if retire_days and retire_days > 0 and days is not None and days > retire_days:
+            continue
+        eff = _effective_weight(r, halflife)
+        if eff >= min_w:
+            candidates.append((eff, r))
+    candidates.sort(key=lambda x: x[0], reverse=True)
+    candidates = candidates[:top_n]
+    if not candidates:
         return ""
     lines = [f"## 历史高频问题 · 重点关注清单 ({role})", "",
-             "> 以下是本项目历次 review 中**已确认为真**的高频问题(按权重排序)。",
+             "> 以下是本项目历次 review 中**已确认为真**的高频问题(按时间衰减后的有效权重排序)。",
              "> ⚠ 仅作**提示**: 请优先排查这些模式, 但**绝不能只盯这些、不得因此漏掉任何新问题**。", ""]
-    for r in active:
+    for eff, r in candidates:
         tag = f" [{r['cwe']}]" if r.get("cwe") else ""
-        lines.append(f"- (权重 {r.get('weight')}, 命中 {r.get('hits')}次){tag} {r.get('title')}")
+        raw_w = r.get("weight")
+        eff_note = f"权重 {raw_w}" if abs(eff - (raw_w or 0)) < 0.05 else f"权重 {raw_w}→有效 {eff:.2f}"
+        lines.append(f"- ({eff_note}, 命中 {r.get('hits')}次){tag} {r.get('title')}")
     return "\n".join(lines).strip() + "\n"
 
 

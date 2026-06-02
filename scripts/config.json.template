@@ -121,7 +121,10 @@
     "decay_decrement": 1.0,
     "retire_floor": 0.0,
     "inject_top_n": 8,
-    "min_weight_to_inject": 2.0
+    "min_weight_to_inject": 2.0,
+    "age_halflife_days": 30,
+    "age_retire_days": 90,
+    "_age_doc": "时间衰减(R3-7 补全): 注入时 weight_effective=weight*0.5^(days_since_last_seen/age_halflife_days); 超 age_retire_days 未复现的 active 经验自动 retired。0 或缺省关闭对应机制"
   },
   "budget": {
     "max_latency_seconds": 480

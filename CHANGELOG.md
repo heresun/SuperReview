@@ -7,6 +7,81 @@
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-05-28
+
+### 📋 统一审阅报告 —— 决策层 + 审计层一体化
+
+把原先散落在 ~10 个文件 (`final.json` / `aggregated.json` / `manifest.json` /
+`context/bundle.*` / `prompts/*` / `raw/*` / `findings/*` / `lessons_diff.json`) 的审查信息
+**汇总进单份 HTML**, 解决"人工挨个翻阅效率低"的痛点。一份文档同时支持「人工快速决策」与「留底审计」。
+
+#### 新增 (Added)
+- **`scripts/lib/render_html.py`** 重构 (+707/-40):
+  - `load_run_data()`: 从 `final.json` 反推 run 目录, 一次性聚合全部审计数据; 缺辅助文件**优雅降级** (仅传 `final.json` 也能渲染)
+  - **Part I · 决策层** (展开):
+    - 🚦 Quality Gate 警示带: `needs_human` / `evidence_failed` / `schema_violation` / `suspicious` / `allowlist` 红黄绿状态 + 详情
+    - 💚 Worker 健康仪表盘: 每 worker 健康分大数字 + evidence/schema 条形 + investigation/suspicious/repair 离散因子
+    - 增强 finding 卡: `needs_human` 醒目横幅 + evidence_check 状态徽章 + Schema 归一化折叠 + **真实源码片段** (`file:line_range` ±3 行, 目标行高亮)
+  - **Part II · 审计层** (默认折叠):
+    - 🔬 Per-Worker 详情: 健康因子全展 / 注入的 ContextBundle (L0+L1+L2) / 实际下发 prompt 全文 / CLI 原始 stdout / 全量原始 findings (含被过滤的) / manifest 三件套 SHA256
+    - 🧠 经验库本次变化: new / reinforced / decayed / retired 四组带权重变化
+    - 🔏 manifest 留痕总账: tamper-evidence 方案 + 各 role SHA256 矩阵
+  - 数据加载告警浮现到 HTML 顶部 (文件存在但解析失败时提示, 正常时不显示)
+- **`scripts/lib/lessons.py`**: `distill` 顺手输出 `report/lessons_diff.json` (本次经验变化集), 供报告渲染
+- **领域经验库时间衰减 (R3-7 补全)**:
+  - `inject` 用**有效权重** `weight * 0.5^(days_since_last_seen / age_halflife_days)` 过滤+排序
+  - `distill` 时超 `age_retire_days` (默认 90 天) 未复现的 active 经验**自动 retired**
+  - config 新增 `lessons.age_halflife_days` (30) / `lessons.age_retire_days` (90)
+
+#### 修改 (Changed)
+- `agents/bee-arbiter.md`: 注明 v2.1+ 增强报告呈现规则 (决策层展开 + 审计层折叠)
+
+#### 修复 (Fixed)
+- `render_html.py`: 两处 `datetime.utcnow()` 弃用警告 + footer 双 `Z` 字符 bug
+
+#### 设计判断
+- **不新增 worker**: worker 是 L2 找问题层, 报告是 L5 呈现层, 跨层混用会污染分工; 数据已结构化, 无需 LLM 再综合 → 扩展确定性的 `render_html.py` 而非引入新 worker
+
+#### 验证
+- 端到端合成测试 18/18 关键元素通过; 全量编译/语法/JSON 三零异常; 向后兼容 (仅 `final.json`) 与降级路径均验证
+
+## [2.0.0] - 2026-05-27
+
+### 🧬 v2 四阶段升级 —— 留痕 / Harness 加固 / 上下文预填充 / 领域经验库
+
+基于 23 条澄清决策 (Q1-A~F / Q2-A~D / Q3-A~H / Q4-A~E), 把 BeeReview 从"能跑的多模型审查"
+升级为"**可追溯、可校验、会学习**的审查系统"。**Breaking change**: 采用新 run 目录结构 + 新 schema, 不做向前兼容垫片。
+
+#### Phase 1 · 留痕与校验 (Added)
+- **`scripts/lib/_trace.sh`** (新增): worker prompt 全文 + CLI 原始 stdout **永久留痕** (`prompts/<role>.prompt.txt` + `raw/<role>.stdout`), 含 `worker_id/model/tool/run_id/prompt_hash/ts` 注释头
+- **`scripts/lib/schema.json`** (新增): 机读输出契约 (零依赖纯 Python 校验, 不引 jsonschema)
+- **`scripts/prompts/_schema.md`** + 6 个 `prompt-*.md`: 强制 `investigation` 字段 (worker 自报读了哪些文件/搜了哪些符号/推理链, 缺失即判 schema_violation)
+- **`aggregator.py`** 三层 schema 校验 (R2-1): ① 顶层崩→整 worker 丢+重试 ② 单条字段违规→归一化/置 null + `needs_human` ③ 真空壳才丢, **绝不静默丢真问题**
+- **`aggregator.py`** evidence 接地校验 (R1-4): 文件存在性 + line_range 边界 + evidence 引用比对, 失败标 `needs_human`
+- **`aggregator.py`** manifest + SHA256 (R1-7/R1-8): tamper-evident 留痕总账, 配 git commit 外锚
+
+#### Phase 2 · 上下文预填充 (Added)
+- **`scripts/lib/context_builder.py`** (新增): L0 项目指纹 (技术栈/框架版本/数据库类型/CLAUDE.md 摘要/README 首屏), 所有 worker 共享
+- **worker 注册表化** (`config.json.template`): worker 配置含 `context_layers` / `extra_context_hints` / `dimension` / `modes`; 新增 worker 只需改一段 JSON + 加 prompt 文件, 不动主流程
+- **business-flow 注册为正式 worker** (此前是孤儿硬编码)
+
+#### Phase 3 · 差异化 (Added)
+- **L1 角色定制** (R3-4): 按 `extra_context_hints` 静态 glob 出各角色"领域重点文件清单"
+- **L2 自适应** (R3-5): 变更文件 <300 行给完整内容, 否则只给 diff + 上下文
+- **repair-retry** (R2-3): `call_*.sh` JSON 解析失败回灌原输出重试最多 2 次
+- **输出配额检查** (R2-4): finding 数异常 (0 个且 <5s / >50 个且全 minor) 标 `suspicious`
+
+#### Phase 4 · 治理与复利学习 (Added)
+- **worker 健康分** (R1-5/R2-6): `aggregator.py` 用 evidence/schema/investigation/suspicious/status 五因子合成 `health_score` (代码产出, 非 worker 自报), arbiter 用作置信度调节因子
+- **文件读 allowlist 反查** (R2-5): 用 `investigation.files_read` 反查越权读 (prompt 约定 + 留痕审计)
+- **`scripts/lib/call_cc_agent.sh`** (新增): CC subagent 产出归一化成与外部 worker 统一的 envelope + 留痕目录
+- **领域经验库** (R3-6/R3-7): arbiter 蒸馏"确认为真"的 finding 入库 → 复现加权 / 误报反向衰减至 retired → 高权重经验注入 L1「重点关注清单」(仅提示, 不抑制新发现); 按 finding 文件归属 fan-out 到 `~/.bee-review/<project>/domain_lessons/`
+
+#### 存储布局 (Changed, Breaking)
+- 全部数据集中于 `~/.bee-review/` (不污染被审项目仓库)
+- `runs/<id>/` 短命产物 (id = `yyyymmdd-hhmmss-uniqId`, 全局不绑项目, 支持跨项目大型 review)
+- `<project>/domain_lessons/` 跨 review 持久知识 (按项目隔离)
+
 ## [1.9.0] - 2026-05-22
 
 ### 🔗 新增 - 多入口合并调用链审查

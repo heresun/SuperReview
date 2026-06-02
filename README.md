@@ -3,7 +3,7 @@
 > **AI 蜂群代码审查系统** —— 找出代码本身的逻辑/业务/安全 bug
 > 跨厂商多模型协同 (Claude + DeepSeek + Qwen + GPT-5)
 
-[![Version](https://img.shields.io/badge/version-1.3.0-blue.svg)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.1.0-blue.svg)](./CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](./LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Claude%20Code-purple.svg)](https://claude.ai/cli)
 
@@ -28,6 +28,22 @@ BeeReview 用 5 个角色化 AI Worker 帮你找这些问题。
 5. **Opus 仲裁而非投票** —— 综合判断 > 票数统计
 
 → 显著降低**单模型漏报率**, 且**单次成本低于纯 Opus 方案**。
+
+## 🧬 v2 核心能力 (v2.0+)
+
+v2 把 BeeReview 从"能跑的多模型审查"升级为 **可追溯、可校验、会学习** 的审查系统：
+
+| 能力 | 说明 |
+|------|------|
+| 🔍 **全程留痕** | 每个 worker 的下发 prompt 全文 + CLI 原始 stdout 永久落盘, 配 manifest + SHA256 防篡改 (tamper-evident); 以磁盘文件为准, 不以转述为准 |
+| 🛡 **Harness 三层校验** | JSON Schema 强校验 (归一化/needs_human/空壳分级) + **evidence 接地校验** (文件存在性 + 行号边界 + 引用比对), 把模型幻觉挡在报告外, **绝不静默丢真问题** |
+| 🧩 **ContextBundle 预填充** | L0 项目指纹 (技术栈/框架/数据库/约定) + L1 角色定制 (领域重点文件) + L2 自适应变更上下文, 让每个 worker 开审前先懂项目 |
+| 💚 **Worker 健康分** | 由 harness 代码合成 (非 worker 自报) 的 evidence/schema/investigation/suspicious/status 五因子健康分, arbiter 用作置信度调节因子 |
+| 🧠 **领域经验库** | arbiter 蒸馏"确认为真"的发现 → 复现加权 / 误报反向衰减 / **时间衰减自动淘汰** → 高权重经验注入下次 review 的「重点关注清单」(仅提示, 不抑制新发现) |
+| 📋 **统一审阅报告** (v2.1) | 单份 HTML 同时呈现**决策层** (verdict + 警示带 + 健康仪表盘 + finding 卡含真实代码片段) 与**审计层** (prompt/raw/context/经验变化/manifest, 默认折叠), 无需翻阅多个文件 |
+| 🔌 **Worker 注册表化** | 新增 worker 只需改一段 config JSON + 加 prompt 文件, 不动主流程 |
+
+> 所有 v2 数据集中存于 `~/.bee-review/`，不污染被审项目仓库。详见 [CHANGELOG](./CHANGELOG.md) 的 `[2.0.0]` / `[2.1.0]` 章节。
 
 ## 🚀 典型用法
 
