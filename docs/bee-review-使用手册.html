@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🐝 BeeReview 使用手册 v2.1</title>
+<style>
+  :root{
+    --honey:#f5a623; --honey-dark:#d9870a; --honey-light:#fff8ec;
+    --ink:#2b2b2b; --ink-soft:#555; --line:#ececec; --bg:#fafafa;
+    --code-bg:#1e1e2e; --code-fg:#e4e4e4;
+    --crit:#e0392b; --major:#e8810c; --minor:#3a7bd5; --nit:#7a8a99; --ok:#2e9e5b;
+    --sidebar-w:280px;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    color:var(--ink);background:var(--bg);line-height:1.75;font-size:15px;}
+
+  /* ---------- 左侧浮动目录 ---------- */
+  #toc{position:fixed;left:0;top:0;width:var(--sidebar-w);height:100vh;overflow-y:auto;
+    background:#fffdf8;border-right:1px solid var(--line);padding:22px 16px 60px;z-index:100;}
+  #toc .brand{font-size:20px;font-weight:800;color:var(--honey-dark);margin:0 0 4px;}
+  #toc .brand small{display:block;font-size:11px;color:var(--ink-soft);font-weight:500;margin-top:3px;}
+  #toc ul{list-style:none;margin:14px 0 0;padding:0;}
+  #toc li{margin:1px 0;}
+  #toc a{display:block;padding:5px 10px;border-radius:6px;color:var(--ink-soft);text-decoration:none;
+    font-size:13px;transition:all .15s;border-left:3px solid transparent;}
+  #toc a:hover{background:var(--honey-light);color:var(--honey-dark);}
+  #toc a.active{background:var(--honey-light);color:var(--honey-dark);font-weight:700;border-left-color:var(--honey);}
+  #toc a.sub{padding-left:24px;font-size:12px;}
+  #toc .grp{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#b08;opacity:.55;
+    margin:16px 0 4px;padding-left:10px;font-weight:700;}
+
+  /* ---------- 主内容 ---------- */
+  main{margin-left:var(--sidebar-w);padding:40px 56px 120px;max-width:1040px;}
+  header.hero{background:linear-gradient(120deg,#fff3d6,#ffe7b3);border:1px solid #f0d9a0;
+    border-radius:16px;padding:32px 36px;margin-bottom:36px;}
+  header.hero h1{margin:0 0 6px;font-size:30px;color:var(--honey-dark);}
+  header.hero p{margin:4px 0;color:var(--ink-soft);}
+  .badges{margin-top:14px;}
+  .badges span{display:inline-block;background:#fff;border:1px solid #e9cd92;color:var(--honey-dark);
+    border-radius:20px;padding:3px 12px;font-size:12px;margin:3px 6px 3px 0;font-weight:600;}
+
+  section{margin:0 0 40px;scroll-margin-top:20px;}
+  h2{font-size:23px;color:var(--ink);border-bottom:2px solid var(--honey);padding-bottom:8px;margin:48px 0 18px;}
+  h3{font-size:17px;color:var(--honey-dark);margin:26px 0 10px;}
+  h4{font-size:15px;color:var(--ink);margin:18px 0 8px;}
+  p{margin:10px 0;}
+  a{color:var(--honey-dark);}
+  code{background:#f0eee8;color:#b5340b;padding:1.5px 6px;border-radius:4px;font-size:13px;
+    font-family:"SF Mono",Consolas,Monaco,monospace;}
+  pre{background:var(--code-bg);color:var(--code-fg);padding:16px 18px;border-radius:10px;overflow-x:auto;
+    font-size:13px;line-height:1.6;font-family:"SF Mono",Consolas,Monaco,monospace;}
+  pre code{background:none;color:inherit;padding:0;}
+
+  table{border-collapse:collapse;width:100%;margin:14px 0;font-size:13.5px;background:#fff;
+    border-radius:8px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.05);}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top;}
+  th{background:#fbf3e2;color:var(--ink);font-weight:700;}
+  tr:nth-child(even) td{background:#fcfbf9;}
+
+  .note,.tip,.warn{border-radius:10px;padding:12px 16px;margin:14px 0;font-size:14px;border-left:4px solid;}
+  .note{background:#eef5ff;border-color:var(--minor);}
+  .tip{background:#eafaf0;border-color:var(--ok);}
+  .warn{background:#fff4e8;border-color:var(--major);}
+  .note b,.tip b,.warn b{font-weight:700;}
+
+  .pill{display:inline-block;border-radius:5px;padding:1px 8px;font-size:11.5px;font-weight:700;color:#fff;}
+  .p-crit{background:var(--crit);} .p-major{background:var(--major);} .p-minor{background:var(--minor);}
+  .p-nit{background:var(--nit);} .p-ok{background:var(--ok);}
+
+  .flow{background:#fff;border:1px dashed #e0c98a;border-radius:12px;padding:6px 18px;margin:16px 0;}
+  .flow pre{background:none;color:var(--ink);font-size:12.5px;}
+
+  .role-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin:16px 0;}
+  .role-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.04);}
+  .role-card h4{margin:0 0 6px;display:flex;align-items:center;gap:8px;}
+  .role-card .model{font-size:12px;color:#a06;background:#fbeef5;border-radius:6px;padding:2px 8px;display:inline-block;margin-bottom:8px;}
+  .role-card ul{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--ink-soft);}
+
+  footer{margin-left:var(--sidebar-w);padding:30px 56px 60px;color:var(--ink-soft);font-size:13px;border-top:1px solid var(--line);}
+
+  /* 汉堡按钮 (窄屏) */
+  #menuBtn{display:none;position:fixed;top:14px;left:14px;z-index:200;background:var(--honey);color:#fff;
+    border:none;border-radius:8px;width:44px;height:44px;font-size:20px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.2);}
+  #overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:99;}
+
+  @media(max-width:880px){
+    #toc{transform:translateX(-100%);transition:transform .25s;box-shadow:2px 0 16px rgba(0,0,0,.15);}
+    #toc.open{transform:translateX(0);}
+    main,footer{margin-left:0;padding-left:20px;padding-right:20px;}
+    main{padding-top:70px;}
+    #menuBtn{display:block;}
+    #overlay.show{display:block;}
+    .role-grid{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+
+<button id="menuBtn" aria-label="目录">☰</button>
+<div id="overlay"></div>
+
+<nav id="toc">
+  <div class="brand">🐝 BeeReview<small>AI 蜂群代码审查 · 使用手册 v2.1</small></div>
+  <div class="grp">入门</div>
+  <ul>
+    <li><a href="#intro">1. 这是什么</a></li>
+    <li><a href="#install">2. 安装与环境</a></li>
+    <li><a href="#quickstart">3. 快速开始</a></li>
+  </ul>
+  <div class="grp">命令与交互</div>
+  <ul>
+    <li><a href="#cmd-review">4. /bee-review 命令</a></li>
+    <li><a href="#cmd-doctor">5. /bee-doctor 与 /bee-workers</a></li>
+    <li><a href="#nl">6. 自然语言交互</a></li>
+    <li><a href="#defaults">7. 智能默认引擎</a></li>
+    <li><a href="#confirm">8. 反向确认 & 偏好学习</a></li>
+  </ul>
+  <div class="grp">审查能力</div>
+  <ul>
+    <li><a href="#modes">9. 三种审查模式</a></li>
+    <li><a href="#callgraph">10. 调用链 & 共享节点</a></li>
+    <li><a href="#workers">11. 六个 Worker 详解</a></li>
+    <li><a href="#bizspec">12. 业务规格注入 (L1.5)</a></li>
+    <li><a href="#flow">13. 五层审查流程</a></li>
+    <li><a href="#severity">14. Severity 分层聚合</a></li>
+    <li><a href="#harness">15. Harness 三层校验</a></li>
+    <li><a href="#arbiter">16. 仲裁 & Verdict</a></li>
+  </ul>
+  <div class="grp">数据与治理</div>
+  <ul>
+    <li><a href="#bundle">17. ContextBundle 上下文</a></li>
+    <li><a href="#lessons">18. 领域经验库</a></li>
+    <li><a href="#trace">19. 留痕 & 防篡改</a></li>
+    <li><a href="#report">20. HTML 报告解读</a></li>
+    <li><a href="#privacy">21. 隐私分级 & 降级</a></li>
+    <li><a href="#storage">22. 数据存储布局</a></li>
+  </ul>
+  <div class="grp">配置与运维</div>
+  <ul>
+    <li><a href="#config">23. config.json 详解</a></li>
+    <li><a href="#ops">24. 运维 / 调试命令</a></li>
+    <li><a href="#trouble">25. 故障排查</a></li>
+    <li><a href="#changelog">26. 版本演进</a></li>
+    <li><a href="#faq">27. FAQ & 注意事项</a></li>
+  </ul>
+</nav>
+
+<main>
+  <header class="hero">
+    <h1>🐝 BeeReview 使用手册</h1>
+    <p>AI 蜂群代码审查系统 —— 跨厂商异构多模型协同 (Claude + DeepSeek + Qwen + GPT-5)，专门帮你找<strong>代码本身的逻辑/业务/安全 bug</strong>。</p>
+    <p style="font-size:13px;">文档版本 v2.1 · 生成日期 2026-06-04 · 编纂：焦小糖 (焦点科技)</p>
+    <div class="badges">
+      <span>自然语言交互</span><span>5+1 Worker</span><span>全程留痕</span>
+      <span>Harness 校验</span><span>领域经验库</span><span>统一 HTML 报告</span><span>L1.5 业务契约</span>
+    </div>
+  </header>
+
+  <!-- 1 -->
+  <section id="intro">
+    <h2>1. 这是什么</h2>
+    <p><strong>BeeReview 是代码审查工具，不是变更对比工具。</strong>它关心的是"这段代码本身写对了吗"，而不是"和老代码相比改了什么"。</p>
+    <p>核心理念：不同厂商的 LLM 训练数据独立、错误模式互补。BeeReview 用 <strong>5+1 个角色化 AI Worker</strong> 各专攻一个维度，再用 <strong>Severity 分层聚合</strong> + <strong>Opus 仲裁</strong> 给结论，从而显著降低单模型漏报率，且单次成本低于纯 Opus 方案。</p>
+    <div class="flow"><pre>          ┌──────────── Claude Code (Opus) — 总指挥 / 编排 ────────────┐
+          ▼                          ▼                         ▼
+   🛡 security  🧹 maintainability   🧠 logic  ⚡ performance   😈 adversary  🔗 business-flow
+   (Haiku)      (Sonnet)            (DeepSeek) (Qwen)          (GPT-5)       (Sonnet/Opus)
+          └──────────────┬───────────────────────────┬──────────────────┘
+                         ▼                            ▼
+              L3 聚合 (Python·纯代码)        Severity 分层 + 去重 + 健康分
+                         ▼
+              L4 仲裁 (Opus) → verdict + 业务校准 + 蒸馏经验
+                         ▼ (仅 critical)
+              L5 复审 (GPT-5) → 第三方独立复核
+                         ▼
+                     人工终审 (L6)</pre></div>
+    <div class="note"><b>关键定位：</b>verdict 永远是 <b>advisory（建议性）</b>而非 blocking，人工终审是必经步骤。BeeReview 给你高质量的"重点清单"，但不替你拍板合并。</div>
+  </section>
+
+  <!-- 2 -->
+  <section id="install">
+    <h2>2. 安装与环境</h2>
+    <h3>2.1 依赖</h3>
+    <table>
+      <tr><th>类别</th><th>依赖</th><th>影响</th></tr>
+      <tr><td>必需</td><td><code>Python 3.8+</code>、<code>jq</code>、<code>git</code></td><td>缺失则无法运行（自检 exit 1）</td></tr>
+      <tr><td>可选</td><td><code>OpenCode</code></td><td>启用 <code>logic</code>、<code>performance</code> worker（DeepSeek / Qwen）</td></tr>
+      <tr><td>可选</td><td><code>Codex</code></td><td>启用 <code>adversary</code> worker + L5 复审（GPT-5）</td></tr>
+      <tr><td>可选</td><td><code>javalang</code> (pip)</td><td>调用链审查（<code>--entry</code> 模式）必需</td></tr>
+    </table>
+    <pre><code># macOS 必需依赖
+brew install python3 jq
+
+# 可选 CLI Agent
+npm install -g opencode @anthropic-ai/codex
+opencode auth login
+codex login
+
+# 调用链审查依赖
+pip3 install --user --break-system-packages javalang</code></pre>
+
+    <h3>2.2 插件安装</h3>
+    <pre><code># 方式 1: 从 marketplace（推荐）
+/plugin marketplace add focus-tech/bee-review
+/plugin install bee-review@bee-review
+
+# 方式 2: 本地路径（开发调试）
+/plugin marketplace add ~/AIProjects/bee-review
+/plugin install bee-review@bee-review</code></pre>
+    <div class="warn"><b>注意：</b>必须经 <code>/plugin install</code> 安装（让 <code>CLAUDE_PLUGIN_ROOT</code> 正确注入），不要手动 <code>cp</code> 插件目录。</div>
+
+    <h3>2.3 环境自检</h3>
+    <p>首次使用 <code>/bee-review</code> 会自动跑一次自检；也可手动运行。三个自检工具：</p>
+    <table>
+      <tr><th>命令</th><th>作用</th><th>退出码</th></tr>
+      <tr><td><code>/bee-doctor</code></td><td>诊断依赖/认证/插件资源/配置，<code>--fix</code> 自动修复可修项</td><td>0=合规 / 1=必需缺失 / 2=可选缺失</td></tr>
+      <tr><td><code>/bee-workers</code></td><td>实测 5 个 worker 真实可用性（含模型 ping）</td><td>—</td></tr>
+      <tr><td><code>health-check.sh</code></td><td>底层脚本（<code>--json/--quiet/--mark-done</code>）</td><td>同 /bee-doctor</td></tr>
+    </table>
+    <div class="tip"><b>提示：</b><code>/bee-doctor --fix</code> 会创建 <code>~/.bee-review/</code> 目录、复制 config 模板、修正脚本权限，但<b>不会</b>自动安装系统级依赖（python3/jq/opencode/codex 需你手动装）。</div>
+  </section>
+
+  <!-- 3 -->
+  <section id="quickstart">
+    <h2>3. 快速开始</h2>
+    <p>不需要记参数，直接说人话即可：</p>
+    <pre><code># 审查现有代码（核心场景）
+/bee-review PhotoController.java
+/bee-review 看下 PaymentService.refund 有没有 bug
+/bee-review 审查 src/payment 目录
+
+# 审查变更（PR/diff 场景）
+/bee-review                       # 当前未提交变更 (git diff HEAD)
+/bee-review PR 123
+/bee-review 我刚改的代码
+
+# 调用链审查（端到端追溯）
+/bee-review 沿着 OrderController.create 一路追到 dao</code></pre>
+    <p>无论哪种输入，Worker 都<strong>审查代码本身</strong>找 bug，而非纠结变更细节。</p>
+  </section>
+
+  <!-- 4 -->
+  <section id="cmd-review">
+    <h2>4. /bee-review 命令</h2>
+    <p>系统按输入开头<strong>自动二选一</strong>：以 <code>--</code> 开头 → legacy 严格参数模式；其他 → 自然语言模式（主路径）。</p>
+
+    <h3>4.1 自然语言示例</h3>
+    <table>
+      <tr><th>你输入</th><th>系统理解</th></tr>
+      <tr><td><code>/bee-review PhotoController.java</code></td><td>审查该文件</td></tr>
+      <tr><td><code>/bee-review 看看 PaymentService.refund</code></td><td>审查该方法</td></tr>
+      <tr><td><code>/bee-review 审查 src/payment 目录</code></td><td>审查目录</td></tr>
+      <tr><td><code>/bee-review 我刚改的代码</code></td><td>git diff HEAD</td></tr>
+      <tr><td><code>/bee-review PR 123</code></td><td>审查 PR #123</td></tr>
+      <tr><td><code>/bee-review 快速看下 Util.java</code></td><td>快速模式（少 worker、跳 L5）</td></tr>
+      <tr><td><code>/bee-review 深度审查 OrderService.java</code></td><td>深度模式（依赖 2 层 + L5）</td></tr>
+      <tr><td><code>/bee-review Secrets.java 别外发</code></td><td>内网模式（不调外部 worker）</td></tr>
+      <tr><td><code>/bee-review 审查 OrderController 的 create、cancel 和 refund</code></td><td>多入口合并审查</td></tr>
+    </table>
+
+    <h3>4.2 Legacy 参数表</h3>
+    <table>
+      <tr><th>参数</th><th>含义</th><th>默认值</th></tr>
+      <tr><td><code>--file &lt;path&gt;</code></td><td>指定审查文件</td><td>—</td></tr>
+      <tr><td><code>--with-deps &lt;N&gt;</code></td><td>依赖追踪层数</td><td>由文件类型决定</td></tr>
+      <tr><td><code>--workers &lt;list&gt;</code></td><td>逗号分隔 worker 列表</td><td>由文件类型决定</td></tr>
+      <tr><td><code>--entry &lt;FQN&gt;</code></td><td>调用链入口（可重复，最多 10 个）</td><td>—</td></tr>
+      <tr><td><code>--entries A,B,C</code></td><td>多入口便捷写法（与 --entry 互斥）</td><td>—</td></tr>
+      <tr><td><code>--trace-depth &lt;N&gt;</code></td><td>调用链追溯深度</td><td><strong>3</strong></td></tr>
+      <tr><td><code>--max-call-nodes &lt;N&gt;</code></td><td>调用链最大节点数</td><td><strong>100</strong>（多入口建议 150+）</td></tr>
+      <tr><td><code>--privacy &lt;level&gt;</code></td><td>隐私级别 public/internal/confidential</td><td>由路径推断</td></tr>
+      <tr><td><code>--skip-l5</code></td><td>跳过 L5 复审</td><td>由风险等级决定</td></tr>
+      <tr><td><code>--skip-health-check</code></td><td>跳过首次环境自检</td><td>关</td></tr>
+    </table>
+
+    <h3>4.3 Controller 启发式（自动反问）</h3>
+    <p>当审查目标是 <code>XxxController.java</code> 时，系统会<strong>主动反问</strong>是否启用调用链审查：</p>
+    <ul>
+      <li><code>Y</code> → 对每个 public 方法各跑一次调用链（追溯到 Service/Mapper）</li>
+      <li><code>N</code> → 仅审查 Controller 类本身</li>
+      <li><code>E</code> → 指定单个方法 + 调用链</li>
+    </ul>
+    <div class="warn"><b>多入口约束：</b>1~10 个入口；必须在同一 project root（跨项目会报错）；重复入口自动去重；部分入口解析失败会用剩余入口继续。</div>
+  </section>
+
+  <!-- 5 -->
+  <section id="cmd-doctor">
+    <h2>5. /bee-doctor 与 /bee-workers</h2>
+    <h3>5.1 /bee-doctor — 环境诊断</h3>
+    <pre><code>/bee-doctor            # 彩色诊断报告
+/bee-doctor --json     # 机器可读
+/bee-doctor --fix      # 自动修复可修项（建目录 / 复制 config / 修权限）</code></pre>
+
+    <h3>5.2 /bee-workers — Worker 可用性实测</h3>
+    <pre><code>/bee-workers              # 完整检测（约 30~60s，含模型 ping）
+/bee-workers --quick      # 仅查工具/认证（约 2s）
+/bee-workers --json       # CI/监控对接
+/bee-workers --worker logic   # 只测某个</code></pre>
+    <p>6 种状态：<code>ok</code>（完全可用）、<code>ok_quick</code>（快速确认）、<code>ok_empty</code>（<strong>假可用</strong>——调通但 prompt 没传到 LLM，实际审查会自动降级）、<code>unauthed</code>（已装未登录）、<code>not_installed</code>、<code>timeout</code>。</p>
+    <div class="note"><b>ok_empty 是什么？</b>OpenCode 的 caching bug / 限流会导致 prompt 全被缓存却没真正喂给模型（特征：input_tokens&lt;50、cache_write&gt;1000、无文本输出）。BeeReview 运行时会自动捕获并降级到本机 Claude Agent，所以<strong>即使降级，5 个维度永远齐全</strong>。</div>
+  </section>
+
+  <!-- 6 -->
+  <section id="nl">
+    <h2>6. 自然语言交互</h2>
+    <h3>6.1 修饰词 → 参数映射</h3>
+    <p>修饰词可叠加（如"快速看下 X 别外发"= 快速 + 内网）：</p>
+    <table>
+      <tr><th>类别</th><th>触发词</th><th>映射参数</th></tr>
+      <tr><td>快速</td><td>快速 / 过一下 / 扫一眼 / quick / fast</td><td>跳 L5 + 仅 security,logic</td></tr>
+      <tr><td>深度</td><td>深度 / 详细 / 彻底 / 全面 / deep</td><td>依赖 2 层 + 含 L5</td></tr>
+      <tr><td>只看安全</td><td>只看安全 / 仅安全 / security only</td><td>仅 security,adversary</td></tr>
+      <tr><td>只看性能</td><td>性能 / perf / 看下性能</td><td>仅 performance</td></tr>
+      <tr><td>只看逻辑</td><td>业务逻辑 / 看逻辑 / logic</td><td>仅 logic,maintainability</td></tr>
+      <tr><td>内网 / 别外发</td><td>别外发 / 私密 / 内网 / 敏感 / 涉密</td><td>privacy=internal（跳过外部 worker）</td></tr>
+      <tr><td>跳过确认</td><td>直接开始 / 别问了 / no-confirm / -y</td><td>no_confirm=true</td></tr>
+      <tr><td>dry-run</td><td>先看看 / 试试 / 模拟</td><td>只展示不执行</td></tr>
+      <tr><td>调用链</td><td>调用链 / 链路 / 一路追到 / 端到端 / trace</td><td>启用调用链，深度 3</td></tr>
+      <tr><td>深度调用链</td><td>全链路 / 完整链路 / 深层追溯</td><td>启用调用链，深度 5</td></tr>
+    </table>
+
+    <h3>6.2 目标模式自动识别</h3>
+    <p>按优先级识别输入指向：FQN → <code>entry</code>；2+ 个 <code>Class.method</code> → 多入口；<code>PR #N</code> → pr；<code>main..HEAD</code> → revision；"刚改/未提交" → diff；带扩展名 → file；<code>Class.method</code> → method；含 <code>/</code> 或"目录" → dir；都不匹配 → 回退 diff HEAD。</p>
+
+    <h3>6.3 模糊路径匹配</h3>
+    <table>
+      <tr><th>匹配数</th><th>处理</th></tr>
+      <tr><td><code>count == 1</code></td><td>自动采用，直接进入智能默认</td></tr>
+      <tr><td><code>count &gt; 1</code></td><td>列出候选清单反问你选 [1/2/3] 或输入更精确路径</td></tr>
+      <tr><td><code>count == 0</code></td><td>提示检查路径或换关键字</td></tr>
+    </table>
+  </section>
+
+  <!-- 7 -->
+  <section id="defaults">
+    <h2>7. 智能默认引擎</h2>
+    <p>按文件名/路径自动分类，命中即用其默认（你完全可以不指定任何参数）：</p>
+    <table>
+      <tr><th>类型</th><th>识别（节选）</th><th>默认依赖深度</th><th>默认 Worker</th></tr>
+      <tr><td>controller</td><td><code>*Controller</code>、<code>/api/</code>、<code>/web/</code></td><td>1</td><td>全 5 个</td></tr>
+      <tr><td>service</td><td><code>*Service</code>、<code>*ServiceImpl</code></td><td>1</td><td>security,maintainability,logic,performance</td></tr>
+      <tr><td>dao_repo</td><td><code>*Dao/*Repository/*Mapper</code></td><td>0</td><td>security,logic,performance</td></tr>
+      <tr><td>dto_vo_entity</td><td><code>*Dto/*Vo/*Entity/*Model</code></td><td>0</td><td>maintainability</td></tr>
+      <tr><td>util_helper</td><td><code>*Util/*Helper/*Common</code></td><td>0</td><td>maintainability,logic</td></tr>
+      <tr><td>test</td><td><code>*Test</code>、<code>.spec.</code></td><td>0</td><td>maintainability,adversary</td></tr>
+      <tr><td>config</td><td><code>*Config</code>、<code>.properties/.yml</code></td><td>0</td><td>security,maintainability</td></tr>
+      <tr><td>generic（兜底）</td><td>未识别</td><td>1</td><td>全 5 个</td></tr>
+    </table>
+    <p><strong>自动隐私 / L5 触发</strong>：路径含 <code>internal/secret/auth/admin/prod/.env</code> 等 → 自动 internal；路径或内容含 <code>auth/payment/refund/transaction/migration/drop/crypto/password</code> 等敏感词 → 风险升 critical 并<strong>启用 L5 复审</strong>。</p>
+    <div class="note"><b>合并优先级：</b>你的自然语言明示参数 &gt; 智能默认（已含你的个人偏好）&gt; config.json 兜底。可用 <code>smart_defaults.py --explain</code> 查看全部规则。</div>
+  </section>
+
+  <!-- 8 -->
+  <section id="confirm">
+    <h2>8. 反向确认 & 偏好学习</h2>
+    <h3>8.1 反向确认面板</h3>
+    <p>执行前展示解析结果（模式/目标/worker/隐私/风险/L5/成本预估），等你拍板：</p>
+    <table>
+      <tr><th>键</th><th>动作</th></tr>
+      <tr><td><code>Y</code> / 好 / 开始</td><td>开始审查</td></tr>
+      <tr><td><code>N</code> / 取消 / 算了</td><td>停止</td></tr>
+      <tr><td><code>E</code> / 微调</td><td>交互式调整，支持"深度 2"、"加 L5"、"只看安全"、"内网模式"等叠加</td></tr>
+      <tr><td><code>?</code></td><td>展示各默认值的来源说明</td></tr>
+    </table>
+    <p><strong>何时自动跳过确认：</strong>你说了"直接开始/别问了"、或小文件（&lt;100 行）、或你的偏好设置 <code>auto_confirm=true</code>。<code>dry-run</code> 永不跳过。</p>
+
+    <h3>8.2 偏好学习</h3>
+    <p>系统把每次实际用的参数记到 <code>~/.bee-review/user-preferences.json</code>（保留最近 50 条）。同类文件<strong>累计 ≥ 3 次</strong>后形成个人默认：</p>
+    <ul>
+      <li>出现频次 &gt;50% 的 worker → 成为该类型默认 worker</li>
+      <li>with_deps 众数 → 成为默认深度</li>
+      <li>某目录连续 3 次 skip_l5 → 该目录默认跳过 L5</li>
+    </ul>
+    <div class="tip"><b>暖机机制：</b>前 3 次同类审查不形成默认；命中偏好后会在确认面板的"已应用您的个人偏好"区块展示。<code>preference_store.py reset</code> 可备份并重置。</div>
+  </section>
+
+  <!-- 9 -->
+  <section id="modes">
+    <h2>9. 三种审查模式</h2>
+    <table>
+      <tr><th>模式</th><th>触发输入</th><th>Worker 关注点</th></tr>
+      <tr><td><strong>change-review</strong></td><td><code>--diff</code>/<code>--revision</code>/<code>--pr</code>/无参数</td><td>变更引入的问题（但仍审代码本身，非只看 +/- 行）</td></tr>
+      <tr><td><strong>code-quality-review</strong></td><td><code>--file</code>/<code>--method</code>/<code>--dir</code></td><td>现有代码整体质量，不限于变更</td></tr>
+      <tr><td><strong>call-graph-review</strong></td><td><code>--entry</code> / Controller 启发式 Y</td><td>端到端链路的语法/逻辑/业务三层正确性</td></tr>
+    </table>
+    <div class="note">统一原则（贯穿所有模式）：<b>"你看到的是待评判的代码，不是待评判的变更"</b>。即使输入是 diff，也评估完整代码逻辑。</div>
+  </section>
+
+  <!-- 10 -->
+  <section id="callgraph">
+    <h2>10. 调用链 & 共享节点</h2>
+    <p>调用链审查（call-graph-review）沿 Spring DI 注入关系，把 Controller→Service→Mapper→SQL 整条链路拼起来一起审，专抓<strong>跨层语义漂移</strong>（单位/精度/null 语义/事务边界错层）。</p>
+    <pre><code># 单入口
+/bee-review --entry com.xxx.OrderController.create --trace-depth 3
+# 多入口（识别共享节点）
+/bee-review --entries com.xxx.OrderController.create,com.xxx.OrderController.cancel
+# 自然语言
+/bee-review 一起审 OrderController.create 和 cancel</code></pre>
+    <h3>共享节点（shared_nodes）</h3>
+    <p>被 <strong>2 个及以上入口共同调用</strong>的 Service/Mapper 方法 = 高风险点，由 <code>business-flow</code> worker 专项检查 5 类串扰：</p>
+    <ul>
+      <li>ThreadLocal / static / 单例字段的隐式状态污染</li>
+      <li>上下文依赖差异（HTTP 入口有 SecurityContext、Job 入口没有）</li>
+      <li>入参范围假设冲突（单条 vs 批量）</li>
+      <li>事务边界冲突（REQUIRED vs REQUIRES_NEW）</li>
+      <li>副作用顺序假设冲突</li>
+    </ul>
+    <div class="warn"><b>依赖：</b>调用链审查需要 <code>javalang</code> 库；多入口时 business-flow 会从 Sonnet 自动升级到 Opus（共享节点推理更复杂）。</div>
+  </section>
+
+  <!-- 11 -->
+  <section id="workers">
+    <h2>11. 六个 Worker 详解</h2>
+    <div class="role-grid">
+      <div class="role-card"><h4>🛡 security</h4><div class="model">CC Agent + Haiku · 全模式</div>
+        <ul><li>OWASP / 注入 / 鉴权绕过越权</li><li>敏感信息泄漏 / 不安全反序列化</li><li>路径遍历</li><li>finding 必须带 CWE</li></ul></div>
+      <div class="role-card"><h4>🧹 maintainability</h4><div class="model">CC Agent + Sonnet · 全模式</div>
+        <ul><li>KISS / SOLID / DRY</li><li>过度抽象 / 巨型函数 / 职责混乱</li><li>魔法数字 / 深嵌套 / 命名</li></ul></div>
+      <div class="role-card"><h4>🧠 logic</h4><div class="model">OpenCode + DeepSeek-V4 Pro · 全模式</div>
+        <ul><li>业务不变量驱动审查（守恒/状态机/幂等/边界）</li><li>并发 / 事务边界</li><li>中文业务语境强项</li></ul></div>
+      <div class="role-card"><h4>⚡ performance</h4><div class="model">OpenCode + Qwen3.6 Plus · 全模式</div>
+        <ul><li>N+1 查询 / 慢查询 / 全表扫描</li><li>算法复杂度 / 内存炸裂</li><li>批量缺失 / 缓存缺失</li></ul></div>
+      <div class="role-card"><h4>😈 adversary</h4><div class="model">Codex + GPT-5 · 全模式</div>
+        <ul><li>红队找茬，专挖他人遗漏</li><li>失败路径 / 边角组合 / TOCTOU</li><li>confidence 必须 ≥ 0.7</li></ul></div>
+      <div class="role-card"><h4>🔗 business-flow</h4><div class="model">CC Agent + Sonnet/Opus · 仅调用链模式</div>
+        <ul><li>跨层参数透传 / 事务边界</li><li>SQL-Java 不匹配 / 入参校验位置</li><li>共享节点副作用串扰</li></ul></div>
+    </div>
+    <div class="note">security / maintainability / business-flow 是<b>本机 Claude（cc-agent）</b>，永远可用不降级；logic / performance / adversary 是<b>外部 CLI worker</b>，不可用时自动降级到 Claude 等价模型。</div>
+  </section>
+
+  <!-- 12 -->
+  <section id="bizspec">
+    <h2>12. 业务规格注入 (L1.5) ⭐</h2>
+    <p>这是抓<strong>业务 bug</strong> 的核心武器。语法 bug 好查（标准在语言规则里），但业务 bug 的"正确标准"在代码<strong>之外</strong>——需求文档、产品意图、不成文约定。L1.5 把这套标准喂给 worker。</p>
+
+    <h3>12.1 怎么用</h3>
+    <p>在<strong>被审项目</strong>里放结构化需求文档（手写或用 <code>ms-prd-parser</code> 生成）：</p>
+    <pre><code>docs/req/FR-12-refund.md      # 默认扫描 docs/req、docs/prd、docs/works/prd
+
+# 文件内容示例：
+# FR-12 订单退款
+## 业务规则
+- R1: 退款金额 ≤ 实付 - 已退
+- R2: 金额必须 > 0
+- R3: 重复退款必须幂等
+## 验收标准
+- AC1: 并发退款不超额
+## 关联代码: RefundService.refund</code></pre>
+    <p>之后跑 <code>/bee-review</code>，<code>logic</code> 和 <code>business-flow</code> worker 会<strong>自动</strong>拿到业务契约。系统按"FR 正文是否提到被审文件/类名"做相关性筛选，相关的标 ⭐ 优先注入。<strong>没有需求文档也不报错</strong>（完全向后兼容）。</p>
+
+    <h3>12.2 不变量驱动审查法</h3>
+    <p>logic worker 拿到契约后按三步法审查：</p>
+    <ol>
+      <li><strong>提取不变量</strong>：把每条业务规则当作必须维持的不变量（无契约则从代码语义逆向推断）。8 类：守恒 / 单调状态机 / 幂等 / 值域边界 / 唯一性 / 引用完整 / 时序时区 / 权限租户。</li>
+      <li><strong>逐路径证伪</strong>：枚举正常 / 异常 / <strong>并发</strong> / <strong>边界</strong>路径，检查每条是否维持不变量——重点在非正常流。</li>
+      <li><strong>违反即 finding</strong>：填 <code>violated_invariant</code>（违反哪条）+ <code>trigger_scenario</code>（什么场景触发）。代码与需求冲突时报"代码与需求不一致"，<strong>不默认文档正确</strong>，交人工判断。</li>
+    </ol>
+    <div class="tip"><b>配置：</b><code>config.json → context.business_spec</code>：<code>enabled</code>（默认开）/ <code>dirs</code>（扫描目录）/ <code>inject_roles</code>（默认 logic,business-flow）/ <code>max_frs</code>（默认 8）。</div>
+  </section>
+
+  <!-- 13 -->
+  <section id="flow">
+    <h2>13. 五层审查流程</h2>
+    <table>
+      <tr><th>层</th><th>角色</th><th>模型</th><th>做什么</th></tr>
+      <tr><td>L1 编排</td><td>bee-orchestrator</td><td>Opus</td><td>解析输入 → 风险评级 → 建工作区 → 构建 ContextBundle → 生成 prompt → 探测可用性 → 并行派发 → 聚合 → 移交仲裁（只编排不下结论）</td></tr>
+      <tr><td>Worker</td><td>6 个审查员</td><td>异构</td><td>各自单维度审查，独立产出 JSON，<strong>不允许互相参考</strong></td></tr>
+      <tr><td>L3 聚合</td><td>aggregator.py</td><td>纯 Python（无 LLM）</td><td>harness 校验 → Severity 分层 → 去重 → 健康分 → 写 aggregated.json + manifest.json</td></tr>
+      <tr><td>L4 仲裁</td><td>bee-arbiter</td><td>Opus</td><td>逐条复核 critical，读真实代码做业务校准，定 verdict，蒸馏经验，生成 HTML</td></tr>
+      <tr><td>L5 复审</td><td>第三方</td><td>Codex + GPT-5</td><td>仅 critical 时触发，标记遗漏/过激/不准确</td></tr>
+    </table>
+    <div class="note"><b>信任边界（关键设计）：</b>算健康分等硬信号的"裁判"是<b>纯代码</b>（aggregator.py + dispatcher.sh），不是 CC 也不是 Codex——file 存在性、行号合法性、evidence 比对都是机械确定性核对，无模型主观空间。Claude 决定"何时跑"，但数值是代码算的，<b>Claude 改不了结果</b>。以磁盘留痕文件为准，不以转述为准。</div>
+  </section>
+
+  <!-- 14 -->
+  <section id="severity">
+    <h2>14. Severity 分层聚合</h2>
+    <p>与传统"多数投票"不同，BeeReview 按严重程度采用不同聚合策略——真正的 bug 往往只有最敏感的 worker 能发现，多数投票会过滤掉关键警报：</p>
+    <table>
+      <tr><th>Severity</th><th>聚合逻辑</th><th>归宿</th></tr>
+      <tr><td><span class="pill p-crit">critical</span></td><td><strong>OR</strong>（任一 worker 报告即升级）</td><td>must_fix；单 reporter 加入 needs_arbitration</td></tr>
+      <tr><td><span class="pill p-major">major</span></td><td>≥2 worker <strong>或</strong>专家模型</td><td>must_fix / should_fix</td></tr>
+      <tr><td><span class="pill p-minor">minor</span></td><td>≥2 worker 确认</td><td>should_fix / consider</td></tr>
+      <tr><td><span class="pill p-nit">nit</span></td><td>多数投票（&gt;半数 worker）</td><td>consider / 丢弃</td></tr>
+    </table>
+    <p><strong>去重（语义+位置）：</strong>先要求 file 相同，再看位置重叠率≥0.5、标题语义相似度≥0.4、category 相同——满足 ≥2 项判为同一问题，聚成一簇并保留所有 reporters。<code>confidence &lt; 0.6</code> 的发现被过滤（但标了 needs_human 的一律保留）。</p>
+  </section>
+
+  <!-- 15 -->
+  <section id="harness">
+    <h2>15. Harness 三层校验</h2>
+    <p>核心原则贯穿全程：<strong>绝不静默丢真问题</strong>。所有校验由纯代码完成。</p>
+    <table>
+      <tr><th>校验</th><th>做什么</th><th>违规处理</th></tr>
+      <tr><td>JSON Schema</td><td>三层处理</td><td>① 顶层崩→整 worker 丢+repair-retry(最多2次)；② 字段违规→能归一化的归一化(如 high→major)，归不了的置 null + <strong>needs_human</strong>；③ 真空壳→才丢</td></tr>
+      <tr><td>Evidence 接地</td><td>file 真实存在 + line_range 在文件行数内 + evidence 片段能在指定行±3 内 grep 到</td><td>任一失败 → 标 needs_human（疑似幻觉行号）</td></tr>
+      <tr><td>investigation 强制</td><td>每份报告必含 files_read/symbols_searched/reasoning_chain</td><td>缺失=未干活 → 该 worker 全部 finding 标 needs_human</td></tr>
+      <tr><td>suspicious 配额</td><td>0 findings 且 &lt;5s，或 &gt;50 条全 minor</td><td>标记供 arbiter 降权（不删 finding）</td></tr>
+      <tr><td>worker 健康分</td><td>5 因子加权（代码合成非自报）：evidence 0.35 + schema 0.2 + investigation 0.2 + not_suspicious 0.15 + status 0.1</td><td>arbiter 用作置信度调节因子</td></tr>
+    </table>
+    <div class="tip"><b>needs_human 是兜底：</b>所有校验失败的 finding 都标 needs_human 而非丢弃，必列入 needs_arbitration 交人工复核。</div>
+  </section>
+
+  <!-- 16 -->
+  <section id="arbiter">
+    <h2>16. 仲裁 & Verdict</h2>
+    <p>L4 仲裁（Opus）逐条复核，每条 finding 标 <code>arbiter_decision</code>（confirmed / false_positive / needs_human），<strong>严禁未读实际代码就标 false_positive</strong>。最终 verdict 四取值：</p>
+    <table>
+      <tr><th>Verdict</th><th>触发条件</th></tr>
+      <tr><td><span class="pill p-crit">request_changes</span> 🔴 需要修改</td><td>有 confirmed critical，或 confirmed major ≥ 3</td></tr>
+      <tr><td><span class="pill p-major">approve_with_suggestions</span> 🟡 通过含建议</td><td>仅 minor / nit</td></tr>
+      <tr><td><span class="pill p-ok">approve</span> 🟢 通过</td><td>全部 false_positive</td></tr>
+      <tr><td><span class="pill p-minor">needs_human</span> 👤 需人工裁决</td><td>复杂情况需人工判断</td></tr>
+    </table>
+    <p>输出：<code>report/final.json</code>（结构化）+ <code>report/final.html</code>（统一报告）。<em>final.md 自 v1.5 已废弃。</em></p>
+  </section>
+
+  <!-- 17 -->
+  <section id="bundle">
+    <h2>17. ContextBundle 上下文预填充</h2>
+    <p>派发前给每个 worker 注入分层上下文，让它"开审前先懂项目"：</p>
+    <table>
+      <tr><th>层</th><th>内容</th><th>范围</th></tr>
+      <tr><td>L0 项目指纹</td><td>技术栈 / 框架版本 / 数据库类型 / CLAUDE.md 摘要 / README 首屏（≈500 token）</td><td>所有 worker 共享</td></tr>
+      <tr><td>L1 角色定制</td><td>按 <code>extra_context_hints</code> 静态 glob 的领域重点文件清单 + 历史高频问题（经验库注入）</td><td>各角色定制</td></tr>
+      <tr><td>L1.5 业务契约 ⭐</td><td>docs/req 的 FR 业务规则（见第 12 节）</td><td>logic / business-flow</td></tr>
+      <tr><td>L2 变更上下文</td><td>文件 &lt;300 行给完整内容，否则只给 diff + 上下文</td><td>自适应</td></tr>
+    </table>
+  </section>
+
+  <!-- 18 -->
+  <section id="lessons">
+    <h2>18. 领域经验库（复利学习）</h2>
+    <p>一条自我强化的学习回路：留痕 → arbiter 裁决 → 蒸馏经验 → 回灌下次 review 的 L1 重点关注清单。</p>
+    <div class="flow"><pre>workers 产 findings → arbiter 裁决(真/误报)
+  → 只把"确认为真"的写入 domain_lessons/&lt;role&gt;.json
+    → 复现则 hits+1、weight↑；误报则 weight↓→retired(反向衰减刹车)
+      → 下次 review：高权重经验注入 L1「重点关注清单」(仅提示，不抑制新发现)</pre></div>
+    <ul>
+      <li><strong>存储</strong>：<code>~/.bee-review/&lt;project&gt;/domain_lessons/&lt;role&gt;.json</code>（按项目隔离，不进被审仓库）</li>
+      <li><strong>相似判定</strong>：精确签名 <code>cwe + category + 归一化关键词</code></li>
+      <li><strong>价值闸门</strong>：只记 arbiter 确认为真的；needs_human 不入库（防污染）</li>
+      <li><strong>时间衰减</strong>：<code>weight_effective = weight × 0.5^(未复现天数 / 30)</code>；超 90 天未复现自动 retired</li>
+      <li><strong>跨项目 fan-out</strong>：按 finding 文件的 git 根归属，写回各自项目经验库</li>
+    </ul>
+  </section>
+
+  <!-- 19 -->
+  <section id="trace">
+    <h2>19. 留痕 & 防篡改</h2>
+    <h3>19.1 runs/&lt;id&gt;/ 目录结构</h3>
+    <table>
+      <tr><th>路径</th><th>内容</th></tr>
+      <tr><td><code>context/meta.json</code></td><td>run 元信息（run_id / review_mode / risk_level / project_root 等）</td></tr>
+      <tr><td><code>context/bundle.*</code></td><td>ContextBundle（L0/L1/L2 + 业务契约）</td></tr>
+      <tr><td><code>context/prompt-&lt;role&gt;.md</code></td><td>每个 worker 的最终下发 prompt</td></tr>
+      <tr><td><code>prompts/&lt;role&gt;.prompt.txt</code></td><td><strong>实际下发 prompt 全文</strong>（带 SHA256 注释头，永久保留）</td></tr>
+      <tr><td><code>raw/&lt;role&gt;.stdout</code></td><td><strong>外部 CLI 原始输出</strong>（成功/失败/超时都留，<strong>永不删</strong>）</td></tr>
+      <tr><td><code>findings/&lt;role&gt;.json</code></td><td>归一化后的统一 envelope（worker_id/model/status/findings...）</td></tr>
+      <tr><td><code>report/aggregated.json</code></td><td>L3 聚合结果 + quality_gate + worker_audit</td></tr>
+      <tr><td><code>manifest.json</code></td><td>留痕总账（各文件路径 + SHA256 + 字节数）</td></tr>
+      <tr><td><code>report/final.json / final.html</code></td><td>L4 仲裁最终报告 + 统一 HTML</td></tr>
+    </table>
+    <h3>19.2 三层防篡改（tamper-evident）</h3>
+    <ul>
+      <li><strong>L1·SHA256</strong>：每份留痕文件算哈希，写入文件注释头 + manifest 总账</li>
+      <li><strong>L2·git 外锚</strong>：对整个 run 目录做一次 git commit，留痕被改则 git 历史可查</li>
+      <li><strong>白名单隔离</strong>：留痕目录禁止用 Write/Edit 改动，只能脚本经 Bash 写</li>
+    </ul>
+  </section>
+
+  <!-- 20 -->
+  <section id="report">
+    <h2>20. HTML 报告解读</h2>
+    <p>v2.1 把散落的 ~10 个文件汇总进<strong>单份 HTML</strong>（<code>report/final.html</code>），分两层：</p>
+    <h3>Part I · 决策层（展开）</h3>
+    <p>📊 概览 → 🎯 Verdict 大色块 → 🚦 Quality Gate 警示带 → 📈 统计 → 💚 Worker 健康仪表盘 → 🚨 必须修复 / ⚠️ 建议修复 / 💡 可考虑 → 📝 仲裁理由 → 🎯 下一步。finding 卡含 needs_human 横幅、evidence_check 徽章、<strong>真实源码片段（±3 行高亮）</strong>。</p>
+    <h3>Part II · 审计层（默认折叠）</h3>
+    <p>🔬 Per-Worker 详情（健康因子 + 注入的 ContextBundle + 实际 prompt 全文 + CLI 原始 stdout + 全量原始 findings 含被过滤的）→ 🧠 经验库本次变化 → 🔏 manifest SHA256 总账。</p>
+    <p>命令：<code>render_html.py &lt;final.json&gt; [--output &lt;html&gt;]</code></p>
+  </section>
+
+  <!-- 21 -->
+  <section id="privacy">
+    <h2>21. 隐私分级 & 降级</h2>
+    <h3>21.1 隐私分级</h3>
+    <table>
+      <tr><th>级别</th><th>允许的 Worker</th></tr>
+      <tr><td><code>public</code></td><td>全部（含外部 logic/performance/adversary）</td></tr>
+      <tr><td><code>internal</code></td><td>仅本机 cc-agent（security/maintainability/business-flow + fallback）</td></tr>
+      <tr><td><code>confidential</code></td><td>同 internal，屏蔽外部三家</td></tr>
+    </table>
+    <div class="warn"><b>数据隐私：</b>外部 worker 会把代码发往 DeepSeek / Qwen / GPT 服务器。敏感项目请用 <code>--privacy confidential</code> 或说"别外发"。</div>
+    <h3>21.2 自动降级</h3>
+    <table>
+      <tr><th>原 Worker</th><th>不可用时降级到</th></tr>
+      <tr><td>logic（DeepSeek）</td><td>CC Agent + Sonnet</td></tr>
+      <tr><td>performance（Qwen）</td><td>CC Agent + Sonnet</td></tr>
+      <tr><td>adversary（GPT-5）</td><td>CC Agent + Opus（思维更强）</td></tr>
+    </table>
+    <p>触发降级的两类情形：探测阶段不可用（未装/未登录）、运行时失败（超时/退出码非0/ok_empty 假可用）。<strong>即使降级，5 个维度永远齐全。</strong></p>
+  </section>
+
+  <!-- 22 -->
+  <section id="storage">
+    <h2>22. 数据存储布局</h2>
+    <p>v2 所有数据集中于 <code>~/.bee-review/</code>，<strong>不污染被审项目仓库</strong>：</p>
+    <pre><code>~/.bee-review/
+├── config.json                          # 用户配置（由模板复制）
+├── user-preferences.json                # 偏好学习持久化
+├── runs/&lt;id&gt;/                            # 短命产物，id=yyyymmdd-hhmmss-uniqId，全局不绑项目
+│   ├── context/  prompts/  raw/  findings/  report/
+│   └── manifest.json
+└── &lt;project&gt;/domain_lessons/&lt;role&gt;.json  # 跨 review 持久知识，按项目隔离</code></pre>
+    <div class="note"><b>提示：</b>用户面向的 runs 约定位置是 <code>~/.bee-review/runs/</code>；运维脚本 stats.py/backtest.py 默认扫描路径可能不同，建议用 <code>--output</code> / <code>--dataset</code> 显式指定。</div>
+  </section>
+
+  <!-- 23 -->
+  <section id="config">
+    <h2>23. config.json 详解</h2>
+    <p>模板 <code>scripts/config.json.template</code>，复制为 <code>~/.bee-review/config.json</code> 后生效。主要配置块：</p>
+    <table>
+      <tr><th>块</th><th>关键项 & 默认值</th></tr>
+      <tr><td><code>workers</code></td><td>注册表式：每 worker 含 tool/model/role/timeout_seconds/prompt_template/context_layers/extra_context_hints/fallback/modes/model_overrides。<strong>新增 worker 只需加一段 JSON + 一个 prompt 文件</strong></td></tr>
+      <tr><td><code>arbiter</code></td><td>cc-agent / opus / bee-arbiter</td></tr>
+      <tr><td><code>reviewer_l5</code></td><td>codex / gpt-5.4-high / trigger=critical_only</td></tr>
+      <tr><td><code>context</code></td><td>l2_full_file_threshold=300；l1_max_files_per_role=15；<strong>business_spec</strong>（L1.5 业务契约）</td></tr>
+      <tr><td><code>health</code></td><td>五因子权重（evidence 0.35 / schema 0.2 / investigation 0.2 / not_suspicious 0.15 / status 0.1）；repair 惩罚 0.05/次</td></tr>
+      <tr><td><code>lessons</code></td><td>weight_increment=1 / decay=1 / inject_top_n=8 / min_weight_to_inject=2 / age_halflife_days=30 / age_retire_days=90</td></tr>
+      <tr><td><code>budget</code></td><td>max_latency_seconds=480（<strong>成本无硬上限</strong>，v1.6.2 已移除）</td></tr>
+      <tr><td><code>aggregation</code></td><td>dedup_overlap_threshold=0.5；severity_rules（critical=OR 等）；confidence_threshold=0.6</td></tr>
+      <tr><td><code>privacy</code></td><td>block_external_workers_when=[internal,confidential]；external_workers=[logic,performance,adversary]</td></tr>
+      <tr><td><code>fallback_policy</code></td><td>auto_fallback_on_unavailable/on_failure=true；strategy=claude-equivalent</td></tr>
+      <tr><td><code>experience</code></td><td>natural_language / fuzzy_matching / smart_defaults / confirmation=smart / preference_learning 全开</td></tr>
+    </table>
+  </section>
+
+  <!-- 24 -->
+  <section id="ops">
+    <h2>24. 运维 / 调试命令</h2>
+    <table>
+      <tr><th>脚本</th><th>用途</th><th>示例</th></tr>
+      <tr><td><code>backtest.py</code></td><td>Ground Truth 回测，算 Recall/Precision/F1</td><td><code>backtest.py --dataset scripts/dataset/</code></td></tr>
+      <tr><td><code>stats.py</code></td><td>历史 runs 统计（worker 贡献/延迟/verdict 分布）</td><td><code>stats.py --window 7</code></td></tr>
+      <tr><td><code>extract.py</code></td><td>把文件/方法/目录包装为 review 输入</td><td><code>extract.py --file X.java --method foo</code></td></tr>
+      <tr><td><code>call_graph.py</code></td><td>Java 调用链提取（Spring+MyBatis）</td><td><code>call_graph.py --entry A.foo --output-dir /tmp/cg</code></td></tr>
+      <tr><td><code>health-check.sh</code></td><td>环境自检</td><td><code>health-check.sh --json</code></td></tr>
+    </table>
+    <pre><code># 手动调试单个 worker
+bash ${CLAUDE_PLUGIN_ROOT}/scripts/lib/call_opencode.sh \
+  "opencode/qwen3.6-plus-free" /tmp/prompt.md /tmp/out.json 60</code></pre>
+  </section>
+
+  <!-- 25 -->
+  <section id="trouble">
+    <h2>25. 故障排查</h2>
+    <table>
+      <tr><th>问题</th><th>解法</th></tr>
+      <tr><td>/bee-review 找不到</td><td><code>/plugin list | grep bee-review</code>；<code>/plugin reload bee-review</code> 或重启</td></tr>
+      <tr><td>CLAUDE_PLUGIN_ROOT 未设</td><td>须经 <code>/plugin install</code> 安装，不要手动 cp</td></tr>
+      <tr><td>OpenCode command not found</td><td><code>npm install -g opencode</code></td></tr>
+      <tr><td>OpenCode not authenticated</td><td><code>opencode auth login</code></td></tr>
+      <tr><td>Model not found</td><td><code>opencode models | grep -iE "(qwen|deepseek)"</code>，改 config model</td></tr>
+      <tr><td>Codex 401</td><td><code>codex login</code></td></tr>
+      <tr><td>某 worker 一直失败</td><td>看 <code>runs/&lt;id&gt;/findings/_&lt;role&gt;.log</code> 和 <code>&lt;role&gt;.raw</code></td></tr>
+      <tr><td>JSON 解析失败</td><td>看 <code>&lt;role&gt;.json</code> 的 status：parse_failed→看 .raw；timeout→增大 timeout_seconds</td></tr>
+      <tr><td>去重过激</td><td><code>dedup_overlap_threshold</code> 0.5 → 0.7</td></tr>
+      <tr><td>review 太慢</td><td>减 worker、缩小 diff（审单 commit）、缩短超时</td></tr>
+      <tr><td>调用链找不到入口</td><td>装 <code>javalang</code>；检查 FQN；看报错列出的可用方法</td></tr>
+      <tr><td>通用兜底</td><td>看 <code>~/.bee-review/runs/&lt;id&gt;/</code>；先 <code>--dry-run</code> 预演</td></tr>
+    </table>
+  </section>
+
+  <!-- 26 -->
+  <section id="changelog">
+    <h2>26. 版本演进</h2>
+    <table>
+      <tr><th>版本</th><th>里程碑</th></tr>
+      <tr><td>v1.3</td><td>重定位为"代码审查工具"（非 diff 工具）</td></tr>
+      <tr><td>v1.4</td><td>智能降级（Fallback）策略</td></tr>
+      <tr><td>v1.5</td><td>依赖追踪 + HTML 报告 + ok_empty 识别</td></tr>
+      <tr><td>v1.6</td><td>易用性革命：自然语言 + 智能默认 + 反向确认 + 偏好学习</td></tr>
+      <tr><td>v1.7</td><td>/bee-workers 可用性检测</td></tr>
+      <tr><td>v1.8</td><td>调用链审查（单入口）</td></tr>
+      <tr><td>v1.9</td><td>多入口合并 + 共享节点串扰检测</td></tr>
+      <tr><td>v2.0 (Breaking)</td><td>留痕 + Harness 校验 + ContextBundle + worker 注册表化 + 健康分 + 领域经验库</td></tr>
+      <tr><td>v2.1 (当前)</td><td>统一审阅报告（单份 HTML：决策层+审计层）+ 经验库时间衰减</td></tr>
+      <tr><td>本地增量</td><td>L1.5 业务规格注入 + 不变量驱动审查（见第 12 节）</td></tr>
+    </table>
+  </section>
+
+  <!-- 27 -->
+  <section id="faq">
+    <h2>27. FAQ & 注意事项</h2>
+    <h4>Q: 我必须记参数吗？</h4>
+    <p>不用。一切都有智能默认 + 自然语言 + 反向确认。直接说人话即可。</p>
+    <h4>Q: 没装 OpenCode/Codex 还能用吗？</h4>
+    <p>能。会自动降级到本机 Claude 等价模型，5 个维度永远齐全（只是 logic/performance/adversary 用 Claude 而非 DeepSeek/Qwen/GPT）。</p>
+    <h4>Q: 代码会外发吗？</h4>
+    <p>public 模式下，logic/performance/adversary 会把代码发往 DeepSeek/Qwen/GPT。敏感项目用 <code>--privacy confidential</code> 或说"别外发"。</p>
+    <h4>Q: verdict 说 approve 就能直接合并吗？</h4>
+    <p>不能。verdict 永远是建议性，<strong>人工终审（L6）是必经步骤</strong>。</p>
+    <h4>Q: 怎么让它查业务 bug 而不只是语法 bug？</h4>
+    <p>在被审项目放 <code>docs/req/FR-xx.md</code> 结构化需求（见第 12 节 L1.5），logic worker 就会按"业务不变量"逐路径审查。</p>
+    <div class="warn"><b>必须建 Ground Truth：</b>没有真实 bug 数据集就无法用 backtest 验证效果，请坚持收集（新 worker 需配至少 5 个 case）。</div>
+  </section>
+</main>
+
+<footer>
+  🐝 BeeReview 使用手册 v2.1 · 编纂 by 焦小糖 (焦点科技) · 2026-06-04<br>
+  本手册所有功能描述均基于真实代码核对。以磁盘留痕文件为准，不以转述为准。
+</footer>
+
+<script>
+  // 汉堡菜单（窄屏）
+  const toc=document.getElementById('toc'),btn=document.getElementById('menuBtn'),ov=document.getElementById('overlay');
+  btn.addEventListener('click',()=>{toc.classList.toggle('open');ov.classList.toggle('show');});
+  ov.addEventListener('click',()=>{toc.classList.remove('open');ov.classList.remove('show');});
+  toc.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{toc.classList.remove('open');ov.classList.remove('show');}));
+
+  // 当前章节高亮
+  const links=[...toc.querySelectorAll('a')];
+  const map={};links.forEach(a=>{const id=a.getAttribute('href').slice(1);map[id]=a;});
+  const obs=new IntersectionObserver(entries=>{
+    entries.forEach(e=>{
+      if(e.isIntersecting){
+        links.forEach(l=>l.classList.remove('active'));
+        const a=map[e.target.id];if(a)a.classList.add('active');
+      }
+    });
+  },{rootMargin:'-10% 0px -80% 0px',threshold:0});
+  document.querySelectorAll('main section').forEach(s=>obs.observe(s));
+</script>
+</body>
+</html>

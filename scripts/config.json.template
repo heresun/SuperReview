@@ -102,7 +102,14 @@
   },
   "context": {
     "l2_full_file_threshold": 300,
-    "l1_max_files_per_role": 15
+    "l1_max_files_per_role": 15,
+    "business_spec": {
+      "_doc": "L1.5 业务契约注入 (Lv2): 扫被审项目需求文档目录, 把 FR 业务规则作为'业务不变量'注入指定角色的 L1 上下文; 规则与代码冲突时报'代码与需求不一致'交人工。enabled=false 关闭; dirs 为需求文档扫描目录; inject_roles 为注入角色; max_frs 单次注入上限",
+      "enabled": true,
+      "dirs": ["docs/req", "docs/prd", "docs/works/prd"],
+      "inject_roles": ["logic", "business-flow"],
+      "max_frs": 8
+    }
   },
   "health": {
     "_doc": "R2-6 worker 健康分权重 (保守, 可调); 由 aggregator 代码产出, 非 worker 自报; arbiter 用作置信度调节因子",

@@ -26,6 +26,16 @@ L2_CHAR_BUDGET = 40000    # bundle.l2.md 字符预算 (防小文件全文堆积)
 DEFAULT_L2_THRESHOLD = 300  # L2 完整文件行数阈值 (Q3-D, config 可调)
 DEFAULT_L1_MAX_FILES = 15   # 每角色 L1 领域文件清单上限
 
+# ---- L1.5 业务契约 (Lv2: 读 docs/req·prd 结构化 FR 注入) ----
+BIZ_CHAR_BUDGET = 6000          # bundle 业务契约块字符预算
+DEFAULT_BIZ_DIRS = ["docs/req", "docs/prd", "docs/works/prd"]  # FR 需求文档默认扫描目录
+DEFAULT_BIZ_ROLES = ["logic", "business-flow"]  # 默认注入业务契约的角色
+DEFAULT_BIZ_MAX_FRS = 8         # 单次注入 FR 上限
+# 业务规则/验收/约束/状态机 等关键章节标题关键词 (从 FR md 提取契约要点)
+_BIZ_SECTION_KEYS = ("业务规则", "规则", "验收", "acceptance", "ac", "约束",
+                     "constraint", "状态机", "state", "不变量", "invariant",
+                     "前置", "后置", "边界", "限制")
+
 
 def _read_text(p: Path, max_bytes: int = MAX_FILE_BYTES) -> str:
     try:
@@ -344,6 +354,125 @@ def render_l1_md(role: str, l1_role: dict) -> str:
     return "\n".join(lines).strip() + "\n"
 
 
+# ---------------- L1.5 业务契约 (Lv2: docs/req·prd FR 注入) ----------------
+
+def _find_fr_files(base_dir: Path, dirs: list[str]) -> list[Path]:
+    """在被审项目的需求目录下收集 FR/需求 markdown (有界)。"""
+    files: list[Path] = []
+    for d in dirs:
+        root = base_dir / d
+        if not root.exists() or not root.is_dir():
+            continue
+        try:
+            for p in sorted(root.rglob("*.md")):
+                if set(p.parts) & {".git", "node_modules"}:
+                    continue
+                if p.is_file():
+                    files.append(p)
+                if len(files) >= 100:
+                    return files
+        except Exception:
+            continue
+    return files
+
+
+def _extract_fr(p: Path) -> dict | None:
+    """从单个需求 md 提取 {file,title,rules_text,blob}: 标题 + 业务规则/验收/约束等关键章节。"""
+    txt = _read_text(p)
+    if not txt.strip():
+        return None
+    lines = txt.splitlines()
+    title = p.stem
+    for ln in lines:
+        s = ln.strip()
+        if s.startswith("#"):
+            title = s.lstrip("#").strip() or title
+            break
+    picked: list[str] = []
+    capture = False
+    for ln in lines:
+        s = ln.strip()
+        if s.startswith("#"):
+            head = s.lstrip("#").strip().lower()
+            capture = any(k in head for k in _BIZ_SECTION_KEYS)
+            if capture:
+                picked.append(s)            # 保留命中的小节标题
+            continue
+        if capture and s:
+            picked.append(ln.rstrip())
+    return {"file": str(p), "title": title,
+            "rules_text": "\n".join(picked).strip(), "blob": txt.lower()}
+
+
+def _fr_relevance(fr: dict, changed_files: list[str], target_hint: str) -> list[str]:
+    """相关性: FR 正文是否提到被审文件名/类名主干 (去扩展名, ≥3 字符)。"""
+    blob = fr["blob"]
+    hits: list[str] = []
+    cands = list(changed_files or [])
+    if target_hint:
+        cands.append(target_hint)
+    for cf in cands:
+        stem = Path(str(cf).split("(")[0].strip()).stem.lower()
+        if len(stem) >= 3 and stem in blob and cf not in hits:
+            hits.append(cf)
+    return hits
+
+
+def build_business_spec(base_dir: Path, changed_files: list[str],
+                        target_hint: str, biz_cfg: dict) -> dict:
+    """扫描需求目录, 提取 FR 业务规则, 标注与被审代码的相关性 (相关优先)。"""
+    dirs = biz_cfg.get("dirs", DEFAULT_BIZ_DIRS)
+    max_frs = biz_cfg.get("max_frs", DEFAULT_BIZ_MAX_FRS)
+    frs: list[dict] = []
+    for p in _find_fr_files(base_dir, dirs):
+        fr = _extract_fr(p)
+        if not fr:
+            continue
+        fr["relevant"] = _fr_relevance(fr, changed_files, target_hint)
+        try:
+            fr["file"] = str(p.relative_to(base_dir))
+        except Exception:
+            pass
+        frs.append(fr)
+    frs.sort(key=lambda f: 0 if f["relevant"] else 1)  # 相关优先
+    return {
+        "dirs": dirs,
+        "fr_count": len(frs),
+        "relevant_count": sum(1 for f in frs if f["relevant"]),
+        "frs": frs[:max_frs],
+        "has_any": bool(frs),
+    }
+
+
+def render_business_md(biz: dict) -> str:
+    """渲染 L1.5 业务契约块; 无 FR 时返回空串 (不注入)。"""
+    if not biz.get("has_any"):
+        return ""
+    lines = [
+        "# L1.5 业务契约 (来自需求文档 docs/req·prd)", "",
+        f"扫描目录: {', '.join(biz['dirs'])}; 命中 {biz['fr_count']} 份需求, "
+        f"其中 {biz['relevant_count']} 份与本次审查代码相关 (⭐标注)。", "",
+        "> **审查用法**: 把下列业务规则当作**必须维持的业务不变量**, 逐条对照代码验证",
+        "> (提取不变量 → 枚举正常/异常/并发/边界路径 → 找出能违反不变量的路径)。",
+        "> 规则与代码冲突时**不要默认文档正确**——报一条 `代码与需求不一致` 的 finding 交人工判断。",
+        "",
+    ]
+    for fr in biz["frs"]:
+        tag = "⭐相关" if fr["relevant"] else "参考"
+        lines.append(f"## [{tag}] {fr['title']}")
+        lines.append(f"_来源: {fr['file']}_")
+        if fr["relevant"]:
+            lines.append(f"_关联被审代码: {', '.join(fr['relevant'])}_")
+        if fr["rules_text"]:
+            lines += ["", fr["rules_text"], ""]
+        else:
+            lines += ["", "_(未识别到结构化业务规则章节, 需要细节请查阅原文件)_", ""]
+    md = "\n".join(lines).strip() + "\n"
+    if len(md) > BIZ_CHAR_BUDGET:
+        md = md[:BIZ_CHAR_BUDGET].rstrip() + "\n…(业务契约已按预算截断, 完整见 docs/req)\n"
+    return md
+
+
 # ---------------- L2 变更上下文自适应 (R3-5) ----------------
 
 def build_l2(root: Path, changed_files: list[str], threshold: int) -> dict:
@@ -451,6 +580,18 @@ def main():
     l1 = build_l1(base_dir, config, changed_files, max_files)  # R3-4
     l2 = build_l2(base_dir, changed_files, threshold)          # R3-5
 
+    # L1.5 业务契约 (Lv2): 扫 docs/req·prd FR, 蒸馏成"业务不变量"上下文
+    biz_cfg = ctx_cfg.get("business_spec", {}) if isinstance(ctx_cfg, dict) else {}
+    biz_enabled = biz_cfg.get("enabled", True)
+    review_target = meta.get("review_target") or ""
+    if biz_enabled:
+        biz = build_business_spec(base_dir, changed_files, review_target, biz_cfg)
+        business_md = render_business_md(biz)
+    else:
+        biz = {"dirs": [], "fr_count": 0, "relevant_count": 0, "frs": [], "has_any": False}
+        business_md = ""
+    biz_inject_roles = biz_cfg.get("inject_roles", DEFAULT_BIZ_ROLES)
+
     bundle = {
         "schema": "bundle/v1",
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -459,6 +600,9 @@ def main():
         "L1": l1,
         "L2": {"threshold": l2["threshold"],
                "files": [{k: v for k, v in fi.items() if k != "content"} for fi in l2["files"]]},
+        "BIZ": {"dirs": biz.get("dirs", []), "fr_count": biz.get("fr_count", 0),
+                "relevant_count": biz.get("relevant_count", 0),
+                "injected_roles": list(biz_inject_roles) if business_md else []},
     }
     (context_dir / "bundle.json").write_text(
         json.dumps(bundle, ensure_ascii=False, indent=2), encoding="utf-8"
@@ -475,6 +619,8 @@ def main():
     injected_roles = []
     for role in sorted(roles):
         parts = []
+        if business_md and role in biz_inject_roles:  # L1.5 业务契约 (Lv2) 置顶
+            parts.append(business_md)
         if role in l1:
             parts.append(render_l1_md(role, l1[role]))
         if _lessons is not None:
@@ -497,6 +643,8 @@ def main():
     print(f"   语言={l0['languages']} 框架={list(l0['frameworks'].keys())} 数据库={l0['database']}")
     print(f"   L1 角色定制: {list(l1.keys())}; L1 经验注入: {injected_roles}; "
           f"L2 自适应: {full_n} 全文 / {diff_n} 见diff (阈值 {threshold})")
+    print(f"   L1.5 业务契约: 命中 {biz.get('fr_count', 0)} FR "
+          f"(相关 {biz.get('relevant_count', 0)}); 注入角色={list(biz_inject_roles) if business_md else []}")
 
 
 if __name__ == "__main__":
