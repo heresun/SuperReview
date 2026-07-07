@@ -25,7 +25,7 @@ if [[ ! -f "$PROMPT_FILE" ]]; then
 fi
 
 # R1-1: 永久留痕实际下发给 CLI 的 prompt 全文 (返回 prompt_hash)
-PROMPT_HASH="$(bee_trace_prompt "$PROMPT_FILE" "codex")"
+PROMPT_HASH="$(sr_trace_prompt "$PROMPT_FILE" "codex")"
 
 REPAIR_ATTEMPTS=0
 MAX_REPAIR=2
@@ -43,7 +43,7 @@ END_TS=$(date +%s)
 LATENCY=$((END_TS - START_TS))
 
 # R1-2: 永久留痕原始 stdout (无论成功/失败/超时都留; 后续成功路径只删 findings 下临时副本)
-bee_trace_raw "$RAW_FILE" "codex"
+sr_trace_raw "$RAW_FILE" "codex"
 
 PARSE_EXIT=0
 python3 - "$RAW_FILE" "$TEXT_FILE" "$PARSED_FILE" <<'PYEOF' || PARSE_EXIT=$?

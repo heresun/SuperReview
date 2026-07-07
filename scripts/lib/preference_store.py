@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-preference_store.py - BeeReview 用户偏好学习存储
+preference_store.py - SuperReview 用户偏好学习存储
 
 记录用户每次 review 实际使用的参数, 逐步学习用户习惯。
-持久化在 ~/.bee-review/user-preferences.json
+持久化在 ~/.sr/user-preferences.json
 
 用法:
   preference_store.py learn --target X --params '{...}' [--verdict V]
@@ -21,7 +21,15 @@ from datetime import datetime, timezone
 from typing import Optional
 
 
-PREF_FILE = Path.home() / ".bee-review" / "user-preferences.json"
+_SR_HOME = Path.home() / ".sr"
+_LEGACY_HOME = Path.home() / ".bee-review"
+if _LEGACY_HOME.is_dir() and not _SR_HOME.exists():  # 改名迁移兜底 (bee-review → SuperReview)
+    try:
+        _LEGACY_HOME.rename(_SR_HOME)
+    except OSError:
+        pass
+
+PREF_FILE = Path.home() / ".sr" / "user-preferences.json"
 MAX_RECENT = 50
 
 
@@ -209,7 +217,7 @@ def get_applicable(target: str, category: str = None) -> dict:
 
 def show_preferences() -> None:
     prefs = load_preferences()
-    print(f"📊 BeeReview 用户偏好 (总计 {prefs['stats']['total_reviews']} 次 review)")
+    print(f"📊 SuperReview 用户偏好 (总计 {prefs['stats']['total_reviews']} 次 review)")
     print()
     print("=== 按文件类型 ===")
     for cat, data in prefs["patterns"]["by_file_type"].items():

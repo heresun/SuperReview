@@ -25,8 +25,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/_trace.sh"
 
 # R1-1/R1-2: 统一留痕 (prompt 全文 + 原始产物)
-PROMPT_HASH="$(bee_trace_prompt "$PROMPT_FILE" "cc-agent")"
-bee_trace_raw "$RAW_JSON" "cc-agent"
+PROMPT_HASH="$(sr_trace_prompt "$PROMPT_FILE" "cc-agent")"
+sr_trace_raw "$RAW_JSON" "cc-agent"
 
 # 归一化成统一 envelope
 python3 - "$RAW_JSON" "$WORKER_ID" "$MODEL" "$PROMPT_HASH" "$OUTPUT_FILE" "$LATENCY" <<'PY'

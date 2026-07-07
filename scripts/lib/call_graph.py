@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-call_graph.py - Java 调用链提取器 (BeeReview v1.8+)
+call_graph.py - Java 调用链提取器 (SuperReview v1.8+)
 
 从入口方法出发, 基于 javalang AST + Spring DI 启发式, 递归构建方法调用链树。
 专为 Spring + MyBatis 项目设计, 支持:
@@ -11,7 +11,7 @@ call_graph.py - Java 调用链提取器 (BeeReview v1.8+)
 
 用法:
   call_graph.py --entry com.xxx.PhotoController.uploadPhoto --project-root /path/to/proj \\
-                --depth 3 --output-dir /tmp/bee-review/run-xxx/context
+                --depth 3 --output-dir /tmp/sr-review/run-xxx/context
 
 输出:
   - call_graph.json: 调用链树状结构

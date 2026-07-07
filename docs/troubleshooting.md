@@ -1,14 +1,14 @@
-# 🛠 BeeReview 故障排查指南
+# 🛠 SuperReview 故障排查指南
 
 ## 1. 插件加载问题
 
-### Q: `/bee-review` 命令找不到
+### Q: `/sr` 命令找不到
 ```bash
 # 检查插件是否已加载
-/plugin list | grep bee-review
+/plugin list | grep super-review
 
 # 重新加载
-/plugin reload bee-review
+/plugin reload super-review
 
 # 或重启 Claude Code
 ```
@@ -35,7 +35,7 @@ opencode providers ls  # 检查已配置 providers
 ### Q: 模型 ID 错误 (Model not found)
 ```bash
 opencode models | grep -iE "(qwen|deepseek)"
-# 修改 ~/.bee-review/config.json 中的 model 字段
+# 修改 ~/.sr/config.json 中的 model 字段
 ```
 
 ## 3. Codex 相关
@@ -57,11 +57,11 @@ codex --version
 ### Q: 某个 Worker 一直失败
 ```bash
 # 查看 worker 的原始日志
-ls ~/.bee-review/runs/<RUN_ID>/findings/
-cat ~/.bee-review/runs/<RUN_ID>/findings/_<role>.log
+ls ~/.sr/runs/<RUN_ID>/findings/
+cat ~/.sr/runs/<RUN_ID>/findings/_<role>.log
 
 # 查看 raw 输出（解析失败时保存）
-cat ~/.bee-review/runs/<RUN_ID>/findings/<role>.raw
+cat ~/.sr/runs/<RUN_ID>/findings/<role>.raw
 ```
 
 ### Q: 所有 Worker 都失败
@@ -82,7 +82,7 @@ echo "审查这段代码: $(cat /tmp/test.diff)" | codex exec -m gpt-5
 ### Q: 聚合结果为空
 ```bash
 # 检查每个 worker 是否输出了 findings
-for f in ~/.bee-review/runs/<RUN_ID>/findings/*.json; do
+for f in ~/.sr/runs/<RUN_ID>/findings/*.json; do
   jq -r ".worker_id + \": \" + (.findings | length | tostring)" "$f"
 done
 ```
@@ -98,7 +98,7 @@ done
 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/lib/stats.py --window 7
 
 # 临时降级 (减少 worker)
-/bee-review --workers security,maintainability
+/sr --workers security,maintainability
 ```
 
 ### Q: 高频小 PR 成本累积
@@ -114,7 +114,7 @@ python3 ${CLAUDE_PLUGIN_ROOT}/scripts/lib/stats.py --window 7
 
 ### Q: 敏感代码不能发到外部模型
 ```bash
-/bee-review --privacy confidential
+/sr --privacy confidential
 # 或在 config.json 中设置默认值
 "privacy": {
   "block_external_workers_when": ["internal", "confidential", "public"]
@@ -137,5 +137,5 @@ python3 ${CLAUDE_PLUGIN_ROOT}/scripts/lib/stats.py --window 7
 ## 10. 获取帮助
 
 - GitHub Issues
-- 查看 logs: `~/.bee-review/runs/<RUN_ID>/`
-- 跑 dry-run: `/bee-review --dry-run`（仅展示要执行的步骤）
+- 查看 logs: `~/.sr/runs/<RUN_ID>/`
+- 跑 dry-run: `/sr --dry-run`（仅展示要执行的步骤）

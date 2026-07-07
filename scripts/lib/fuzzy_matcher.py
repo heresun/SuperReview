@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-fuzzy_matcher.py - BeeReview 模糊路径/类名/方法名匹配
+fuzzy_matcher.py - SuperReview 模糊路径/类名/方法名匹配
 
 用户输入不精确时, 智能搜索 + 反问澄清。
 

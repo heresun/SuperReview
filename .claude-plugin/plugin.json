@@ -1,16 +1,16 @@
 {
-  "name": "bee-review",
-  "version": "2.0.0",
-  "description": "AI 蜂群代码 Review - 自然语言交互, 智能默认, 反向确认, 偏好学习。跨厂商异构多模型协同 (Claude + DeepSeek + Qwen + GPT-5)。",
+  "name": "super-review",
+  "version": "2.2.0",
+  "description": "异构多模型协同代码 Review - 自然语言交互, 智能默认, 反向确认, 偏好学习。跨厂商异构多模型协同 (Claude + DeepSeek + Qwen + GPT-5)。",
   "author": {
     "name": "David / 焦小糖 (焦点科技)",
-    "url": "https://github.com/focus-tech"
+    "url": "https://github.com/heresun"
   },
-  "homepage": "https://github.com/focus-tech/bee-review",
-  "repository": "https://github.com/focus-tech/bee-review",
+  "homepage": "https://github.com/heresun/SuperReview",
+  "repository": "https://github.com/heresun/SuperReview",
   "license": "MIT",
   "keywords": [
-    "bee-review",
+    "super-review",
     "code-review",
     "ai-swarm",
     "multi-model",

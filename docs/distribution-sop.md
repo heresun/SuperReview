@@ -1,8 +1,8 @@
-# 🚀 BeeReview 团队分发 SOP
+# 🚀 SuperReview 团队分发 SOP
 
 ## 📋 概览
 
-本文档说明如何将 BeeReview 推广到团队/公司/社区，包含 **4 个分发渠道** + **完整推广 SOP**。
+本文档说明如何将 SuperReview 推广到团队/公司/社区，包含 **4 个分发渠道** + **完整推广 SOP**。
 
 ---
 
@@ -29,11 +29,11 @@
 #### Step 1：准备分发包
 ```bash
 # 在你的工作机上
-cd ~/AIProjects/bee-review
-git archive --format=tar.gz --prefix=bee-review/ -o /tmp/bee-review-1.0.0.tar.gz HEAD
+cd ~/AIProjects/SuperReview
+git archive --format=tar.gz --prefix=super-review/ -o /tmp/sr-review-1.0.0.tar.gz HEAD
 
 # 校验和
-shasum -a 256 /tmp/bee-review-1.0.0.tar.gz > /tmp/bee-review-1.0.0.tar.gz.sha256
+shasum -a 256 /tmp/sr-review-1.0.0.tar.gz > /tmp/sr-review-1.0.0.tar.gz.sha256
 ```
 
 #### Step 2：分发给用户（任选）
@@ -45,29 +45,29 @@ shasum -a 256 /tmp/bee-review-1.0.0.tar.gz > /tmp/bee-review-1.0.0.tar.gz.sha256
 ```bash
 # 用户接收文件后
 cd ~
-tar -xzf bee-review-1.0.0.tar.gz
-mv bee-review ~/AIProjects/
+tar -xzf super-review-1.0.0.tar.gz
+mv super-review ~/AIProjects/
 
 # 在 Claude Code 中
-/plugin marketplace add ~/AIProjects/bee-review
-/plugin install bee-review@bee-review
+/plugin marketplace add ~/AIProjects/SuperReview
+/plugin install super-review@super-review
 ```
 
 #### Step 4：用户配置
 ```bash
 # 复制配置模板
-mkdir -p ~/.bee-review
-cp ~/AIProjects/bee-review/scripts/config.json.template ~/.bee-review/config.json
+mkdir -p ~/.sr
+cp ~/AIProjects/SuperReview/scripts/config.json.template ~/.sr/config.json
 
 # 编辑配置（按需关闭某些 worker）
-vim ~/.bee-review/config.json
+vim ~/.sr/config.json
 ```
 
 #### Step 5：验证安装
 ```
 # 在 CC 中执行
-/plugin list                   # 应看到 bee-review@bee-review
-/bee-review --help             # 命令可用
+/plugin list                   # 应看到 super-review@super-review
+/sr --help             # 命令可用
 ```
 
 ---
@@ -83,36 +83,36 @@ vim ~/.bee-review/config.json
 
 #### Step 1：创建公司 GitLab 仓库
 ```bash
-# 公司 GitLab 上创建项目: focus/bee-review (或类似)
-cd ~/AIProjects/bee-review
-git remote add origin git@gitlab.focuschina.com:focus/bee-review.git
+# 公司 GitLab 上创建项目: focus/super-review (或类似)
+cd ~/AIProjects/SuperReview
+git remote add origin git@gitlab.focuschina.com:focus/super-review.git
 git push -u origin main
 git push --tags
 ```
 
 #### Step 2：建立公司 marketplace 命名空间
-- 在公司 Wiki 写明: `gitlab.focuschina.com/focus/bee-review` 是官方源
+- 在公司 Wiki 写明: `gitlab.focuschina.com/focus/super-review` 是官方源
 - (可选) 提供企业内部域名 `marketplace.focus.internal`
 
 #### Step 3：批量推送给用户
 **邮件/IM 公告模板**:
 ```
-【新工具发布】BeeReview AI 蜂群代码 Review 系统
+【新工具发布】SuperReview 异构多模型协同代码 Review 系统
 
 📌 一句话: 跨厂商多模型协同代码审查，比单模型显著降低漏报率
 
 🔧 安装 (在 Claude Code 中执行):
-   /plugin marketplace add https://gitlab.focuschina.com/focus/bee-review
-   /plugin install bee-review@bee-review
+   /plugin marketplace add https://gitlab.focuschina.com/focus/super-review
+   /plugin install super-review@super-review
 
-📚 文档: https://wiki.focuschina.com/x/bee-review
-💬 反馈: gitlab issue 或 #bee-review-feedback 频道
+📚 文档: https://wiki.focuschina.com/x/super-review
+💬 反馈: gitlab issue 或 #super-review-feedback 频道
 ```
 
 #### Step 4：版本升级流程
 ```bash
 # 维护者侧
-cd ~/AIProjects/bee-review
+cd ~/AIProjects/SuperReview
 # 修改代码、更新 CHANGELOG、提升版本号
 vim CHANGELOG.md
 # 编辑 .claude-plugin/plugin.json 修改 version
@@ -123,7 +123,7 @@ git tag v1.1.0
 git push && git push --tags
 
 # 用户侧
-/plugin update bee-review@bee-review
+/plugin update super-review@super-review
 ```
 
 #### Step 5：建立 SLA + Oncall
@@ -146,7 +146,7 @@ git push && git push --tags
 ```bash
 # 在 package.json 添加 (如果作为 npm 包发布)
 {
-  "name": "@focus-tech/bee-review",
+  "name": "@heresun/SuperReview",
   "version": "1.0.0",
   "files": [".claude-plugin", "agents", "commands", "scripts", "skills", "README.md", "LICENSE"],
   "publishConfig": { "registry": "https://npm.internal/" }
@@ -157,7 +157,7 @@ npm publish --access restricted
 
 #### Step 2：用户安装
 ```bash
-npm install -g @focus-tech/bee-review
+npm install -g @heresun/SuperReview
 # 安装脚本会自动复制到 ~/.claude/plugins/marketplaces/
 ```
 
@@ -180,9 +180,9 @@ npm install -g @focus-tech/bee-review
 
 #### Step 2：GitHub 仓库设置
 ```bash
-# 创建 https://github.com/focus-tech/bee-review
-cd ~/AIProjects/bee-review
-git remote add github git@github.com:focus-tech/bee-review.git
+# 创建 https://github.com/heresun/SuperReview
+cd ~/AIProjects/SuperReview
+git remote add github git@github.com:heresun/SuperReview.git
 git push -u github main
 
 # 创建 Release
@@ -212,10 +212,10 @@ gh release create v1.0.0 --title "v1.0.0 Initial Release" --notes-file CHANGELOG
 #### Module 2: 安装 (5min)
 - 依赖检查 (OpenCode / Codex)
 - /plugin install
-- 配置文件 ~/.bee-review/config.json
+- 配置文件 ~/.sr/config.json
 
 #### Module 3: 使用 (10min)
-- /bee-review 基本用法
+- /sr 基本用法
 - --workers / --privacy / --max-cost 参数
 - 查看报告 (final.md)
 
@@ -241,7 +241,7 @@ gh release create v1.0.0 --title "v1.0.0 Initial Release" --notes-file CHANGELOG
 
 ### 周指标
 - 新增用户数
-- 周活跃用户数 (跑过至少 1 次 /bee-review)
+- 周活跃用户数 (跑过至少 1 次 /sr)
 - 平均每用户跑过的 review 次数
 
 ### 月指标
@@ -275,7 +275,7 @@ gh release create v1.0.0 --title "v1.0.0 Initial Release" --notes-file CHANGELOG
 ### 风险 3: 用户产生依赖
 **风险**: 用户跳过自己审查代码的训练
 **应对**:
-- 文档强调"BeeReview 是辅助，不替代人工 review"
+- 文档强调"SuperReview 是辅助，不替代人工 review"
 - Verdict 永远是 advisory 不是 blocking
 - L6 人工终审是必经步骤
 
@@ -292,19 +292,19 @@ gh release create v1.0.0 --title "v1.0.0 Initial Release" --notes-file CHANGELOG
 
 ### 模板 1: 公司 Wiki 公告
 ```markdown
-# 🐝 BeeReview - AI 蜂群代码 Review 上线啦！
+# 🧬 SuperReview - 异构多模型协同代码 Review 上线啦！
 
 ## 这是什么？
 跨厂商多模型协同代码审查工具。一次审查，5 个 AI 同时帮你看：
 🛡 安全 / 🧹 可维护性 / 🧠 业务逻辑 / ⚡ 性能 / 😈 红队找茬
 
 ## 怎么用？
-1. 安装: `/plugin install bee-review@bee-review`
-2. 配置: 编辑 `~/.bee-review/config.json`
-3. 使用: `/bee-review` (审查当前未提交变更)
+1. 安装: `/plugin install super-review@super-review`
+2. 配置: 编辑 `~/.sr/config.json`
+3. 使用: `/sr` (审查当前未提交变更)
 
 ## 反馈
-- [IM 频道] #bee-review-feedback
+- [IM 频道] #super-review-feedback
 - [GitLab Issue]
 
 ## 培训
@@ -313,15 +313,15 @@ gh release create v1.0.0 --title "v1.0.0 Initial Release" --notes-file CHANGELOG
 
 ### 模板 2: 邮件公告
 ```
-Subject: 【内部工具】BeeReview AI 蜂群代码 Review 系统上线
+Subject: 【内部工具】SuperReview 异构多模型协同代码 Review 系统上线
 
 各位同事:
 
-我们发布了一个新工具 BeeReview，用于辅助代码 review。
+我们发布了一个新工具 SuperReview，用于辅助代码 review。
 它能调用 5 个不同模型并行审查代码，比单模型显著降低漏报率。
 
 🚀 立即试用:
-  /plugin install bee-review@bee-review
+  /plugin install super-review@super-review
 
 📖 文档: [Wiki 链接]
 💬 反馈: [IM 频道]

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# health-check.sh - BeeReview 环境自检脚本
+# health-check.sh - SuperReview 环境自检脚本
 #
 # 用法:
 #   health-check.sh              # 完整检查 + 彩色输出
@@ -13,6 +13,12 @@
 #   2 = 可选依赖缺失 (部分 worker 不可用)
 
 set -uo pipefail
+
+# 老数据自动迁移 (bee-review → SuperReview 改名, 一次性, 幂等)
+if [[ -d "$HOME/.bee-review" && ! -e "$HOME/.sr" ]]; then
+  mv "$HOME/.bee-review" "$HOME/.sr" 2>/dev/null \
+    && echo "📦 已迁移旧数据目录 ~/.bee-review → ~/.sr (经验库/偏好/历史 runs 无损保留)"
+fi
 
 # 颜色（终端检测）
 if [[ -t 1 ]] && [[ "${NO_COLOR:-}" != "1" ]]; then
@@ -91,7 +97,7 @@ check_and_record() {
 
 if [[ "$MODE" == "human" ]]; then
   echo ""
-  printf "${C_BOLD}🐝 BeeReview 环境自检${C_RESET}\n"
+  printf "${C_BOLD}🧬 SuperReview 环境自检${C_RESET}\n"
   printf "${C_BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${C_RESET}\n"
 fi
 
@@ -124,7 +130,7 @@ if command -v python3 >/dev/null 2>&1; then
     check_and_record "python-javalang" "ok" "optional" "javalang $JL_VER (调用链审查可用)" ""
   else
     check_and_record "python-javalang" "missing" "optional" \
-      "javalang 未安装 (调用链审查 /bee-review --entry 不可用)" \
+      "javalang 未安装 (调用链审查 /sr --entry 不可用)" \
       "pip3 install --user --break-system-packages javalang"
   fi
 fi
@@ -199,16 +205,16 @@ fi
 # ─────────────────────────────────────────────────────────────
 [[ "$MODE" == "human" ]] && printf "\n${C_BOLD}[4/5] 插件资源${C_RESET}\n"
 
-BEE_ROOT="${CLAUDE_PLUGIN_ROOT:-$(dirname "$(dirname "$(realpath "$0")")")}"
-BEE_ROOT="$(dirname "$BEE_ROOT")"   # 从 scripts/lib/health-check.sh 找到插件根
+SR_ROOT="${CLAUDE_PLUGIN_ROOT:-$(dirname "$(dirname "$(realpath "$0")")")}"
+SR_ROOT="$(dirname "$SR_ROOT")"   # 从 scripts/lib/health-check.sh 找到插件根
 
 # 探测插件根（如果 CLAUDE_PLUGIN_ROOT 未设置）
 if [[ -z "${CLAUDE_PLUGIN_ROOT:-}" ]]; then
   for candidate in \
-    "$HOME/.claude/plugins/marketplaces/bee-review" \
-    "$HOME/AIProjects/bee-review"; do
+    "$HOME/.claude/plugins/marketplaces/super-review" \
+    "$HOME/AIProjects/SuperReview"; do
     if [[ -f "$candidate/.claude-plugin/plugin.json" ]]; then
-      BEE_ROOT="$candidate"
+      SR_ROOT="$candidate"
       break
     fi
   done
@@ -223,21 +229,21 @@ check_file() {
   fi
 }
 
-check_file "$BEE_ROOT/.claude-plugin/plugin.json"           "required" "plugin.json"
-check_file "$BEE_ROOT/.claude-plugin/marketplace.json"      "required" "marketplace.json"
-check_file "$BEE_ROOT/agents/bee-orchestrator.md"           "required" "orchestrator agent"
-check_file "$BEE_ROOT/agents/bee-arbiter.md"                "required" "arbiter agent"
-check_file "$BEE_ROOT/commands/bee-review.md"               "required" "bee-review command"
-check_file "$BEE_ROOT/skills/bee-review/SKILL.md"           "required" "bee-review skill"
-check_file "$BEE_ROOT/scripts/lib/dispatcher.sh"            "required" "dispatcher.sh"
-check_file "$BEE_ROOT/scripts/lib/aggregator.py"            "required" "aggregator.py"
-check_file "$BEE_ROOT/scripts/prompts/_schema.md"           "required" "output schema"
+check_file "$SR_ROOT/.claude-plugin/plugin.json"           "required" "plugin.json"
+check_file "$SR_ROOT/.claude-plugin/marketplace.json"      "required" "marketplace.json"
+check_file "$SR_ROOT/agents/sr-orchestrator.md"           "required" "orchestrator agent"
+check_file "$SR_ROOT/agents/sr-arbiter.md"                "required" "arbiter agent"
+check_file "$SR_ROOT/commands/sr.md"               "required" "sr command"
+check_file "$SR_ROOT/skills/sr/SKILL.md"           "required" "sr skill"
+check_file "$SR_ROOT/scripts/lib/dispatcher.sh"            "required" "dispatcher.sh"
+check_file "$SR_ROOT/scripts/lib/aggregator.py"            "required" "aggregator.py"
+check_file "$SR_ROOT/scripts/prompts/_schema.md"           "required" "output schema"
 
 # 检查可执行权限
-if [[ -f "$BEE_ROOT/scripts/lib/dispatcher.sh" && ! -x "$BEE_ROOT/scripts/lib/dispatcher.sh" ]]; then
+if [[ -f "$SR_ROOT/scripts/lib/dispatcher.sh" && ! -x "$SR_ROOT/scripts/lib/dispatcher.sh" ]]; then
   check_and_record "executable-perm" "warn" "required" \
     "脚本无执行权限" \
-    "chmod +x $BEE_ROOT/scripts/lib/*.sh $BEE_ROOT/scripts/lib/*.py"
+    "chmod +x $SR_ROOT/scripts/lib/*.sh $SR_ROOT/scripts/lib/*.py"
 else
   check_and_record "executable-perm" "ok" "required" "可执行权限正常" ""
 fi
@@ -247,7 +253,7 @@ fi
 # ─────────────────────────────────────────────────────────────
 [[ "$MODE" == "human" ]] && printf "\n${C_BOLD}[5/5] 用户配置${C_RESET}\n"
 
-USER_DIR="$HOME/.bee-review"
+USER_DIR="$HOME/.sr"
 USER_CONFIG="$USER_DIR/config.json"
 
 if [[ ! -d "$USER_DIR" ]]; then
@@ -261,7 +267,7 @@ fi
 if [[ ! -f "$USER_CONFIG" ]]; then
   check_and_record "user-config" "warn" "optional" \
     "用户配置不存在 (使用默认 template)" \
-    "cp $BEE_ROOT/scripts/config.json.template $USER_CONFIG"
+    "cp $SR_ROOT/scripts/config.json.template $USER_CONFIG"
 else
   # 验证 JSON 合法性
   if python3 -c "import json; json.load(open('$USER_CONFIG'))" 2>/dev/null; then
@@ -310,20 +316,20 @@ if [[ "$MODE" == "human" ]]; then
 
   # 最终结论
   if [[ $REQUIRED_MISSING -gt 0 ]]; then
-    printf "${C_RED}${C_BOLD}❌ 必需依赖缺失，BeeReview 无法正常工作${C_RESET}\n"
+    printf "${C_RED}${C_BOLD}❌ 必需依赖缺失，SuperReview 无法正常工作${C_RESET}\n"
     printf "${C_CYAN}请按上方提示修复必需项后重新检查${C_RESET}\n"
   elif [[ $OPTIONAL_MISSING -gt 0 ]]; then
     printf "${C_YELLOW}${C_BOLD}⚠️  可选依赖缺失，部分 Worker 不可用${C_RESET}\n"
     printf "${C_CYAN}基础功能可用，建议补齐外部 CLI 工具以获得完整异构能力${C_RESET}\n"
     printf "\n${C_BLUE}💡 当前可以使用的命令:${C_RESET}\n"
     if [[ $AVAILABLE_COUNT -ge 2 && $HAS_OPENCODE -eq 0 && $HAS_CODEX -eq 0 ]]; then
-      printf "   /bee-review --workers security,maintainability\n"
+      printf "   /sr --workers security,maintainability\n"
     else
-      printf "   /bee-review --workers $(IFS=,; echo "${AVAILABLE_WORKERS[*]}")\n"
+      printf "   /sr --workers $(IFS=,; echo "${AVAILABLE_WORKERS[*]}")\n"
     fi
   else
-    printf "${C_GREEN}${C_BOLD}✅ 所有检查通过，BeeReview 已就绪！${C_RESET}\n"
-    printf "${C_CYAN}立即试试: /bee-review${C_RESET}\n"
+    printf "${C_GREEN}${C_BOLD}✅ 所有检查通过，SuperReview 已就绪！${C_RESET}\n"
+    printf "${C_CYAN}立即试试: /sr${C_RESET}\n"
   fi
   echo ""
 fi

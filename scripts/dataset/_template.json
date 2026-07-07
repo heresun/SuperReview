@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "description": "BeeReview Ground Truth 数据集模板。每个 case 描述一次真实 review 场景及其 ground truth findings。",
+  "description": "SuperReview Ground Truth 数据集模板。每个 case 描述一次真实 review 场景及其 ground truth findings。",
   "case_id": "BUG-YYYY-MM-XXX",
   "source": "real_bug | cve | synthetic | postmortem",
   "title": "简要描述该 case",

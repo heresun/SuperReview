@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-smart_defaults.py - BeeReview 智能默认引擎 (v1.6.2)
+smart_defaults.py - SuperReview 智能默认引擎 (v1.6.2)
 
 根据文件类型/路径/项目类型/用户历史偏好, 自动计算所有 review 参数的合理默认值。
 v1.6.2: 移除 max_cost_usd 硬上限, estimated_cost 仅供参考。
@@ -141,7 +141,7 @@ def estimate_cost(file_size_lines: int, num_workers: int, with_deps: int, includ
 
 
 def load_user_preferences() -> dict:
-    pref_file = Path.home() / ".bee-review" / "user-preferences.json"
+    pref_file = Path.home() / ".sr" / "user-preferences.json"
     if not pref_file.exists():
         return {}
     try:
@@ -253,7 +253,7 @@ def compute_defaults(target: str, mode: str = "auto") -> dict:
 
 
 def explain_rules() -> str:
-    lines = ["# BeeReview 智能默认规则\n"]
+    lines = ["# SuperReview 智能默认规则\n"]
     lines.append("## 文件类型识别\n")
     for cat, info in FILE_CATEGORIES.items():
         if cat == "generic":

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-worker_check.py - BeeReview Worker 可用性实测
+worker_check.py - SuperReview Worker 可用性实测
 
 检查 5 个 Worker 在"非降级模式"下的实际可用性:
 1. CLI 工具是否安装
@@ -279,10 +279,10 @@ def detect_env() -> dict:
 def load_config() -> dict:
     """加载配置 (优先用户 config, 兜底 template)"""
     candidates = [
-        Path.home() / ".bee-review" / "config.json",
+        Path.home() / ".sr" / "config.json",
         Path(os.environ.get("CLAUDE_PLUGIN_ROOT", "")) / "scripts" / "config.json.template",
-        Path.home() / ".claude" / "plugins" / "marketplaces" / "bee-review" / "scripts" / "config.json.template",
-        Path.home() / "AIProjects" / "bee-review" / "scripts" / "config.json.template",
+        Path.home() / ".claude" / "plugins" / "marketplaces" / "super-review" / "scripts" / "config.json.template",
+        Path.home() / "AIProjects" / "super-review" / "scripts" / "config.json.template",
     ]
     for c in candidates:
         if c.exists():
@@ -298,7 +298,7 @@ def render_human(env: dict, results: list, do_ping: bool) -> str:
     lines = []
     lines.append("")
     lines.append("╔══════════════════════════════════════════════════════════════════════════════╗")
-    lines.append("║  🐝  BeeReview Worker 可用性检测                                              ║")
+    lines.append("║  🧬  SuperReview Worker 可用性检测                                              ║")
     lines.append("╠══════════════════════════════════════════════════════════════════════════════╣")
     lines.append("")
     lines.append(f"  环境:  opencode {'✅' if env['has_opencode'] else '❌'}  "
@@ -360,7 +360,7 @@ def render_human(env: dict, results: list, do_ping: bool) -> str:
         lines.append("")
 
     if will_fallback > 0:
-        lines.append("  💡 即使有降级, BeeReview 仍能完成审查 (用 Claude Agent 替代)")
+        lines.append("  💡 即使有降级, SuperReview 仍能完成审查 (用 Claude Agent 替代)")
         lines.append("     5 个 worker 维度永远齐全 ✅")
     else:
         lines.append("  🎉 全部 5 个 worker 原生可用!")

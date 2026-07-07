@@ -1,19 +1,19 @@
 ---
-description: 🐝 检测 5 个 Worker 在非降级模式下的实际可用性 (ping 模型连通性)
+description: 🧬 检测 5 个 Worker 在非降级模式下的实际可用性 (ping 模型连通性)
 argument-hint: [--quick | --json | --worker <name>]
 ---
 
-# /bee-workers - Worker 可用性检测
+# /sr-workers - Worker 可用性检测
 
 实测 5 个 Worker (security/maintainability/logic/performance/adversary) 在**非降级模式**下的实际可用性。
 
 ## 用法
 
 ```
-/bee-workers              # 完整检测 (含 ping 实际调用模型, 约 30~60 秒)
-/bee-workers --quick      # 快速检测 (仅查工具/认证, 不 ping, 约 2 秒)
-/bee-workers --json       # 输出 JSON (机器可读)
-/bee-workers --worker logic  # 只检测某个 worker
+/sr-workers              # 完整检测 (含 ping 实际调用模型, 约 30~60 秒)
+/sr-workers --quick      # 快速检测 (仅查工具/认证, 不 ping, 约 2 秒)
+/sr-workers --json       # 输出 JSON (机器可读)
+/sr-workers --worker logic  # 只检测某个 worker
 ```
 
 ## 你的任务
@@ -30,8 +30,8 @@ argument-hint: [--quick | --json | --worker <name>]
 ### Step 2: 调用 worker_check.py
 
 ```bash
-BEE_ROOT="${CLAUDE_PLUGIN_ROOT:?CLAUDE_PLUGIN_ROOT not set}"
-python3 "${BEE_ROOT}/scripts/lib/worker_check.py" $ARGUMENTS
+SR_ROOT="${CLAUDE_PLUGIN_ROOT:?CLAUDE_PLUGIN_ROOT not set}"
+python3 "${SR_ROOT}/scripts/lib/worker_check.py" $ARGUMENTS
 ```
 
 ### Step 3: 解读结果
@@ -71,16 +71,16 @@ python3 "${BEE_ROOT}/scripts/lib/worker_check.py" $ARGUMENTS
 
 → 表明 prompt 没有真正传给 LLM (opencode 的 caching bug 或限流)
 → 表面"调通"实则没干活
-→ 实际跑 /bee-review 时会被 ok_empty 检测捕获 → 自动降级
+→ 实际跑 /sr 时会被 ok_empty 检测捕获 → 自动降级
 
-## 何时使用 /bee-workers
+## 何时使用 /sr-workers
 
 | 场景 | 推荐用法 |
 |------|--------|
-| 第一次安装 BeeReview 想确认环境 | `/bee-workers` |
-| 怀疑某个 worker 老是降级 | `/bee-workers --worker <name>` |
-| 想快速看下状态 (不要等 ping) | `/bee-workers --quick` |
-| 程序化对接 (CI / 监控) | `/bee-workers --json` |
+| 第一次安装 SuperReview 想确认环境 | `/sr-workers` |
+| 怀疑某个 worker 老是降级 | `/sr-workers --worker <name>` |
+| 想快速看下状态 (不要等 ping) | `/sr-workers --quick` |
+| 程序化对接 (CI / 监控) | `/sr-workers --json` |
 
 ## 严格要求
 

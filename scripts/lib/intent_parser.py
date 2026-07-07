@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-intent_parser.py - BeeReview 自然语言意图解析器
+intent_parser.py - SuperReview 自然语言意图解析器
 
 把用户的自然语言描述转换为结构化参数。
 基于规则匹配 + 关键词识别 (Claude 兜底由 slash command 处理)。

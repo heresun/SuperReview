@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-context_builder.py - BeeReview ContextBundle 构建器 (R3-1)
+context_builder.py - SuperReview ContextBundle 构建器 (R3-1)
 
 派发前生成 L0「项目指纹」, 供所有 worker 共享 (Q3-A: 默认全加载)。
 输出:
@@ -287,11 +287,11 @@ _SRC_EXTS = {".java", ".py", ".ts", ".tsx", ".js", ".jsx", ".go", ".kt",
 
 
 def load_config(cli_config: str | None) -> dict:
-    """优先 --config, 再 ~/.bee-review/config.json, 最后插件模板兜底。"""
+    """优先 --config, 再 ~/.sr/config.json, 最后插件模板兜底。"""
     candidates: list[Path] = []
     if cli_config:
         candidates.append(Path(cli_config).expanduser())
-    candidates.append(Path.home() / ".bee-review" / "config.json")
+    candidates.append(Path.home() / ".sr" / "config.json")
     candidates.append(Path(__file__).resolve().parent.parent / "config.json.template")
     for c in candidates:
         try:

@@ -1,14 +1,14 @@
 {
-  "name": "bee-review",
+  "name": "super-review",
   "owner": {
     "name": "焦点科技 / David",
-    "url": "https://github.com/focus-tech/bee-review"
+    "url": "https://github.com/heresun/SuperReview"
   },
   "plugins": [
     {
-      "name": "bee-review",
+      "name": "super-review",
       "source": "./",
-      "description": "AI 蜂群代码 Review — 跨厂商异构多模型协同（Claude + OpenCode + Codex），角色化分工 + Severity 分层聚合，比单模型显著降低漏报率",
+      "description": "异构多模型协同代码 Review — 跨厂商异构多模型协同（Claude + OpenCode + Codex），角色化分工 + Severity 分层聚合，比单模型显著降低漏报率",
       "version": "2.0.0"
     }
   ]

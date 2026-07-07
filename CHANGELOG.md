@@ -7,6 +7,34 @@
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-06-04
+
+### 🧬 品牌改名: BeeReview → SuperReview (Breaking)
+
+项目随仓库迁移 (github.com/heresun/SuperReview) 完成全面改名,
+定位语更新为**「异构多模型协同代码审查」**(强调异构多模型, 替代原"AI 蜂群"叙事), emoji 🐝 → 🧬。
+
+#### 用户可见变更 (Breaking)
+- 命令简写: `/bee-review` → **`/sr`**, `/bee-doctor` → **`/sr-doctor`**, `/bee-workers` → **`/sr-workers`**
+- 插件/marketplace 名: `bee-review` → **`super-review`** — 老用户需重装:
+  `/plugin marketplace add heresun/SuperReview` + `/plugin install super-review@super-review`
+- 数据目录: `~/.bee-review/` → **`~/.sr/`** — 首次运行自动整目录迁移
+  (health-check.sh 主入口 + lessons.py / preference_store.py 幂等兜底), 经验库/偏好/历史 runs 无损保留
+- Agent: `bee-orchestrator`/`bee-arbiter` → `sr-orchestrator`/`sr-arbiter`; skill 名 → `sr`
+
+#### 内部一致性 (全量同步, 无新旧混血)
+- 标识符: `BEE_ROOT`→`SR_ROOT`, `BEE_HOME`→`SR_HOME`, `bee_trace_*`→`sr_trace_*`, `bee_sha256`→`sr_sha256`,
+  `BEE_DIR`→`SR_DIR`, worker 代号 `bee-*`→`sr-*`, 临时文件 `/tmp/bee-*`→`/tmp/sr-*`
+- 留痕外锚提交身份: `user.name=bee-review` → `user.name=sr`
+- CHANGELOG 历史条目保留原文 (历史即历史)
+
+### ⭐ L1.5 业务规格注入 + 不变量驱动审查 (随本版补记, 见 575a16e)
+- context_builder 新增 `build_business_spec()`: 扫被审项目 `docs/req·prd` 的 FR 需求,
+  蒸馏为「业务契约」按相关性注入 logic / business-flow 的 L1 上下文 (config `context.business_spec` 可调)
+- prompt-logic 焊入「提取不变量 → 逐路径证伪」三步法 + 8 类业务不变量 checklist
+- finding schema 新增可选字段 `violated_invariant` / `trigger_scenario`
+- 新增 27 章完整 HTML 使用手册 (docs/)
+
 ## [2.1.0] - 2026-05-28
 
 ### 📋 统一审阅报告 —— 决策层 + 审计层一体化

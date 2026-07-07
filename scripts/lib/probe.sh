@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # probe.sh - 运行前探测各 Worker 工具/模型可用性
 #
-# 用途: 在 /bee-review 实际派发前, 探测每个外部工具是否可用,
+# 用途: 在 /sr 实际派发前, 探测每个外部工具是否可用,
 #       对不可用的 Worker 自动应用 Claude 模型降级。
 #
 # 用法:
@@ -29,10 +29,10 @@ while [[ $# -gt 0 ]]; do
 done
 
 # 默认值
-BEE_ROOT="${CLAUDE_PLUGIN_ROOT:-$(dirname "$(dirname "$(dirname "$(realpath "$0")")")")}"
-CONFIG_FILE="${CONFIG_FILE:-$HOME/.bee-review/config.json}"
-[[ ! -f "$CONFIG_FILE" ]] && CONFIG_FILE="${BEE_ROOT}/scripts/config.json.template"
-OUTPUT_FILE="${OUTPUT_FILE:-/tmp/bee-runtime-config-$$.json}"
+SR_ROOT="${CLAUDE_PLUGIN_ROOT:-$(dirname "$(dirname "$(dirname "$(realpath "$0")")")")}"
+CONFIG_FILE="${CONFIG_FILE:-$HOME/.sr/config.json}"
+[[ ! -f "$CONFIG_FILE" ]] && CONFIG_FILE="${SR_ROOT}/scripts/config.json.template"
+OUTPUT_FILE="${OUTPUT_FILE:-/tmp/sr-runtime-config-$$.json}"
 
 if [[ ! -f "$CONFIG_FILE" ]]; then
   echo "[ERROR] config 文件不存在: $CONFIG_FILE" >&2

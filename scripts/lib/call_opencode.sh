@@ -25,7 +25,7 @@ if [[ ! -f "$PROMPT_FILE" ]]; then
 fi
 
 # R1-1: 永久留痕实际下发给 CLI 的 prompt 全文 (返回 prompt_hash)
-PROMPT_HASH="$(bee_trace_prompt "$PROMPT_FILE" "opencode")"
+PROMPT_HASH="$(sr_trace_prompt "$PROMPT_FILE" "opencode")"
 
 REPAIR_ATTEMPTS=0
 MAX_REPAIR=2
@@ -47,7 +47,7 @@ END_TS=$(date +%s)
 LATENCY=$((END_TS - START_TS))
 
 # R1-2: 永久留痕原始 stdout (无论成功/失败/超时都留; 后续成功路径只删 findings 下临时副本)
-bee_trace_raw "$RAW_FILE" "opencode"
+sr_trace_raw "$RAW_FILE" "opencode"
 
 # 提取文本 + JSON, 结果保存到 PARSED_FILE
 PARSE_EXIT=0

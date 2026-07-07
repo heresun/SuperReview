@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-confirmation.py - BeeReview 反向确认面板
+confirmation.py - SuperReview 反向确认面板
 
 用 ASCII art 渲染解析后的参数和成本预估, 供用户确认。
 由 slash command / orchestrator 调用 (orchestrator 自己处理用户回复)。
@@ -43,7 +43,7 @@ def render(plan: dict, show_explain: bool = False) -> str:
 
     lines = []
     lines.append("╔══════════════════════════════════════════════════════════════╗")
-    lines.append("║  🐝  焦小糖即将审查                                            ║")
+    lines.append("║  🧬  焦小糖即将审查                                            ║")
     lines.append("╠══════════════════════════════════════════════════════════════╣")
     lines.append("")
 
@@ -107,7 +107,7 @@ def should_skip_confirm(plan: dict) -> tuple[bool, str]:
         return True, "小文件 (<100 行) 跳过确认"
 
     # 4. 用户偏好 auto_confirm
-    pref_file = Path.home() / ".bee-review" / "user-preferences.json"
+    pref_file = Path.home() / ".sr" / "user-preferences.json"
     if pref_file.exists():
         try:
             prefs = json.loads(pref_file.read_text())

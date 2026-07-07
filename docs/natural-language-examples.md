@@ -1,4 +1,4 @@
-# 🐝 BeeReview 自然语言使用示例 (v1.6+)
+# 🧬 SuperReview 自然语言使用示例 (v1.6+)
 
 不再需要记参数, 直接用人话即可。
 
@@ -114,7 +114,7 @@
 ### 单个匹配 → 自动用
 
 ```
-$ /bee-review PaymentService
+$ /sr PaymentService
 [模糊匹配] 找到 PaymentService.java, 路径: src/main/java/payment/PaymentService.java
 [自动用]
 ```
@@ -122,7 +122,7 @@ $ /bee-review PaymentService
 ### 多个匹配 → 反问
 
 ```
-$ /bee-review PhotoController
+$ /sr PhotoController
 
 焦小糖找到 3 个候选:
   1. media-site/src/.../PhotoController.java
@@ -135,7 +135,7 @@ $ /bee-review PhotoController
 ### 方法模糊匹配
 
 ```
-$ /bee-review PaymentService.refun
+$ /sr PaymentService.refun
 
 焦小糖找到 2 个方法:
   1. PaymentService.refund() at line 42
@@ -144,11 +144,11 @@ $ /bee-review PaymentService.refun
 请选哪个? [1/2]
 ```
 
-## 10. Skill 自动触发 (无 /bee-review 前缀)
+## 10. Skill 自动触发 (无 /sr 前缀)
 
 ```
 焦小糖, 帮我看下 PhotoController.java
-→ skill 自动触发 /bee-review
+→ skill 自动触发 /sr
 
 OrderService.refund() 有没有问题
 → 同上
@@ -163,7 +163,7 @@ review 一下我刚改的代码
 
 ```
 ╔══════════════════════════════════════════════════════════════╗
-║  🐝  焦小糖即将审查                                            ║
+║  🧬  焦小糖即将审查                                            ║
 ╠══════════════════════════════════════════════════════════════╣
 
   📁 模式:      file
@@ -212,14 +212,14 @@ review 一下我刚改的代码
 ## 13. 兼容老语法
 
 ```
-/bee-review --file Foo.java --with-deps 2 --workers security,logic
+/sr --file Foo.java --with-deps 2 --workers security,logic
 → 检测到 -- 开头, 走严格参数解析 (向后兼容)
 ```
 
 ## 14. 不识别时的反问
 
 ```
-$ /bee-review 审查 X 那个东西
+$ /sr 审查 X 那个东西
 
 焦小糖没理解您的意思 😅
 
@@ -231,7 +231,7 @@ $ /bee-review 审查 X 那个东西
   3. 审查目录 (dir/ 形式)
   4. 审查未提交变更 (直接说 "我刚改的")
 
-请明确一下? 或者直接 /bee-doctor 检查环境。
+请明确一下? 或者直接 /sr-doctor 检查环境。
 ```
 
 ---

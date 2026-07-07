@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-aggregator.py - BeeReview L3 聚合层
+aggregator.py - SuperReview L3 聚合层
 
 读取 <run-dir>/findings/*.json，按 Severity 分层聚合 + 位置去重 + 模型贡献度统计，
 输出 <run-dir>/report/aggregated.json。
@@ -645,11 +645,11 @@ def compute_worker_contribution(groups: list[dict], workers_meta: dict) -> dict:
 
 
 def load_app_config(cli_config: str | None) -> dict:
-    """读 config.json (健康分权重等); --config → ~/.bee-review/config.json → 插件模板兜底。"""
+    """读 config.json (健康分权重等); --config → ~/.sr/config.json → 插件模板兜底。"""
     candidates: list[Path] = []
     if cli_config:
         candidates.append(Path(cli_config).expanduser())
-    candidates.append(Path.home() / ".bee-review" / "config.json")
+    candidates.append(Path.home() / ".sr" / "config.json")
     candidates.append(Path(__file__).resolve().parent.parent / "config.json.template")
     for c in candidates:
         try:

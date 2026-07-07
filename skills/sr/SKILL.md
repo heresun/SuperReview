@@ -1,10 +1,10 @@
 ---
-name: bee-review
+name: sr
 description: |
-  AI 蜂群代码审查系统 (v1.6+ 自然语言交互)。审查现有代码的逻辑/业务/安全/性能/可维护性问题。
+  异构多模型协同代码审查系统 (v1.6+ 自然语言交互)。审查现有代码的逻辑/业务/安全/性能/可维护性问题。
   跨厂商异构多模型协同 (Claude + DeepSeek + Qwen + GPT-5)。
 
-  **自动触发场景** (用户提到以下表达即自动调用 /bee-review, 无需用户主动打 slash):
+  **自动触发场景** (用户提到以下表达即自动调用 /sr, 无需用户主动打 slash):
   - 关键词 + 目标: "review", "审查", "看看", "检查", "review 一下", "看下"
     + 文件路径 (含 .java/.py/.ts/.tsx/.js/.jsx/.go/.rs/.kt/.cpp 等扩展名)
     + 类名 (大写开头如 PhotoController, PaymentService)
@@ -17,28 +17,28 @@ description: |
     "找找 OrderService 的问题" / "OrderService 代码质量怎么样"
 
   **NOT 触发**:
-  - 讨论 BeeReview 工具本身 (配置 / 设计 / 升级)
-  - 询问"怎么用 bee-review"
+  - 讨论 SuperReview 工具本身 (配置 / 设计 / 升级)
+  - 询问"怎么用 SuperReview"
   - 单纯讨论代码 (没有明确审查意图)
 
-  **调用方式**: 把用户的完整表达直接传给 /bee-review (自然语言模式),
-  例如 /bee-review review 一下 PhotoController.java
+  **调用方式**: 把用户的完整表达直接传给 /sr (自然语言模式),
+  例如 /sr review 一下 PhotoController.java
 
-  **可选触发词**: 蜂群审查, AI 代码审查, 多模型审查, code review, bee-review
+  **可选触发词**: 异构多模型审查, AI 代码审查, 多模型审查, code review, super-review, sr
 ---
 
-# 🐝 BeeReview - AI 蜂群代码审查
+# 🧬 SuperReview - 异构多模型协同代码审查
 
 ## 核心定位 (v1.6+)
 
-**BeeReview 是代码审查工具, 用自然语言即可使用。**
+**SuperReview 是代码审查工具, 用自然语言即可使用。**
 
 用户不需要记参数, 直接说人话:
-- ✅ `/bee-review PhotoController.java`
-- ✅ `/bee-review 看下 PaymentService.refund`
-- ✅ `/bee-review 快速过一下 Util.java`
-- ✅ `/bee-review 审查 src/payment 目录, 别外发`
-- ✅ `焦小糖, 帮我看下 OrderController.java` (无 /bee-review, skill 自动触发)
+- ✅ `/sr PhotoController.java`
+- ✅ `/sr 看下 PaymentService.refund`
+- ✅ `/sr 快速过一下 Util.java`
+- ✅ `/sr 审查 src/payment 目录, 别外发`
+- ✅ `焦小糖, 帮我看下 OrderController.java` (无 /sr, skill 自动触发)
 
 ## 5 个 Worker 角色
 
@@ -74,9 +74,9 @@ description: |
 
 ## 关键文件
 
-- `agents/bee-orchestrator.md` - L1 编排器
-- `agents/bee-arbiter.md` - L4 仲裁者
-- `commands/bee-review.md` - Slash 命令入口
+- `agents/sr-orchestrator.md` - L1 编排器
+- `agents/sr-arbiter.md` - L4 仲裁者
+- `commands/sr.md` - Slash 命令入口
 - `scripts/lib/intent_parser.py` - 自然语言解析
 - `scripts/lib/smart_defaults.py` - 智能默认引擎
 - `scripts/lib/fuzzy_matcher.py` - 模糊路径匹配
@@ -89,14 +89,14 @@ description: |
 - ❌ 强迫用户记参数 (有 Layer 1-3 自动处理)
 - ❌ 没有确认就执行大成本操作 (Layer 4 强制)
 - ❌ 不学习用户习惯 (Layer 5 持续优化)
-- ❌ 把 BeeReview 当 git diff 工具
+- ❌ 把 SuperReview 当 git diff 工具
 
 ## 配置
 
 - 主配置模板: `${CLAUDE_PLUGIN_ROOT}/scripts/config.json.template`
-- 用户配置: `~/.bee-review/config.json`
-- 用户偏好: `~/.bee-review/user-preferences.json` (自动维护)
-- 运行结果: `~/.bee-review/runs/<RUN_ID>/`
+- 用户配置: `~/.sr/config.json`
+- 用户偏好: `~/.sr/user-preferences.json` (自动维护)
+- 运行结果: `~/.sr/runs/<RUN_ID>/`
 
 ## 故障排查
 

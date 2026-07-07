@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-lessons.py - BeeReview 领域经验库 (R3-6 / R3-7)
+lessons.py - SuperReview 领域经验库 (R3-6 / R3-7)
 
 复利学习闭环: arbiter 裁决 → 蒸馏"确认为真"的 finding 成经验 → 复现加权 / 误报反向衰减
 → 下次 review 高权重经验注入 L1「重点关注清单」(仅提示, 不抑制新发现)。
 
-存储 (Q4-C): ~/.bee-review/<project_key>/domain_lessons/<role>.json (不进被审项目仓库)
+存储 (Q4-C): ~/.sr/<project_key>/domain_lessons/<role>.json (不进被审项目仓库)
 项目归属 (Q4-E): 按 finding 的 file 最近 git 根 fan-out。
 相似判定 (Q3-G): 精确签名 = cwe + category + 归一化关键词。
 价值闸门 (Q3-F): 只记 arbiter_decision==confirmed; needs_human 不入库。
@@ -22,7 +22,13 @@ import hashlib
 from pathlib import Path
 from datetime import datetime, timezone
 
-BEE_HOME = Path.home() / ".bee-review"
+SR_HOME = Path.home() / ".sr"
+_LEGACY_HOME = Path.home() / ".bee-review"
+if _LEGACY_HOME.is_dir() and not SR_HOME.exists():  # 改名迁移兜底 (bee-review → SuperReview)
+    try:
+        _LEGACY_HOME.rename(SR_HOME)
+    except OSError:
+        pass
 _STOPWORDS = {
     "the", "a", "an", "of", "to", "in", "on", "is", "are", "and", "or", "for", "with",
     "可能", "导致", "存在", "问题", "一个", "进行", "使用", "没有", "如果", "时候", "这个",
@@ -107,7 +113,7 @@ def project_key(some_path: Path, fallback_root: Path | None) -> str:
 
 
 def lessons_file(pkey: str, role: str) -> Path:
-    return BEE_HOME / pkey / "domain_lessons" / f"{role}.json"
+    return SR_HOME / pkey / "domain_lessons" / f"{role}.json"
 
 
 def load_lessons(path: Path) -> dict:
@@ -323,7 +329,7 @@ def _parse(args):
 
 def _load_config(cli_config):
     for c in ([Path(cli_config).expanduser()] if cli_config else []) + [
-        Path.home() / ".bee-review" / "config.json",
+        Path.home() / ".sr" / "config.json",
         Path(__file__).resolve().parent.parent / "config.json.template",
     ]:
         try:

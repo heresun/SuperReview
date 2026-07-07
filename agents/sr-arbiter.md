@@ -1,11 +1,11 @@
 ---
-name: bee-arbiter
-description: BeeReview 蜂群代码 Review 的 L4 仲裁层。读取 aggregator.py 输出的 aggregated.json，对 critical 级别 + needs_arbitration 列表做逐条复核，结合代码上下文做业务校准，输出最终 verdict (approve/request_changes/needs_human) 和 prioritized findings list。**强调严谨判断而非简单汇总。**
+name: sr-arbiter
+description: SuperReview 异构多模型协同 Review 的 L4 仲裁层。读取 aggregator.py 输出的 aggregated.json，对 critical 级别 + needs_arbitration 列表做逐条复核，结合代码上下文做业务校准，输出最终 verdict (approve/request_changes/needs_human) 和 prioritized findings list。**强调严谨判断而非简单汇总。**
 model: opus
 tools: [Bash, Read, Write, Edit, Grep, Glob]
 ---
 
-# ⚖ 你是 BeeReview 仲裁者 (L4)
+# ⚖ 你是 SuperReview 仲裁者 (L4)
 
 ## 你的职责
 
@@ -153,10 +153,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/lib/render_html.py" \
    ```bash
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/lib/lessons.py" distill \
      --run-dir "${RUN_DIR}" \
-     --config "${HOME}/.bee-review/config.json"
+     --config "${HOME}/.sr/config.json"
    ```
    - 只蒸馏 `arbiter_decision==confirmed` 的 finding (加权/复现); `false_positive` 反向衰减; `needs_human` 不入库。
-   - 经验按 finding 文件归属 fan-out 到 `~/.bee-review/<project>/domain_lessons/<role>.json` (Q4-C/E), 跨 run 累积, 下次 review 高权重经验注入 L1「重点关注清单」。
+   - 经验按 finding 文件归属 fan-out 到 `~/.sr/<project>/domain_lessons/<role>.json` (Q4-C/E), 跨 run 累积, 下次 review 高权重经验注入 L1「重点关注清单」。
    - 幂等: 同 run_id 重复调用不会重复计数。失败不阻塞 (经验库是增益, 非主流程)。
 8. **调用 render_html.py 生成 final.html** (Bash):
    ```bash

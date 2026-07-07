@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-backtest.py - BeeReview 回测脚本
+backtest.py - SuperReview 回测脚本
 
 在 Ground Truth 数据集上跑完整 review pipeline，对比 final.json 输出与 ground_truth，
 计算 Recall / Precision / F1 / 单次成本 / 延迟 等指标。
@@ -20,7 +20,7 @@ from pathlib import Path
 from datetime import datetime
 
 
-BEE_ROOT = Path(__file__).resolve().parent.parent
+SR_ROOT = Path(__file__).resolve().parent.parent
 
 
 def load_dataset(path: Path) -> list[dict]:
@@ -108,8 +108,8 @@ def run_pipeline_for_case(case: dict, output_dir: Path) -> Path:
     }, ensure_ascii=False, indent=2))
 
     # 为每个 worker 生成 prompt (拼接基础 prompt + diff)
-    schema = (BEE_ROOT / "prompts" / "_schema.md").read_text()
-    for prompt_file in (BEE_ROOT / "prompts").glob("prompt-*.md"):
+    schema = (SR_ROOT / "prompts" / "_schema.md").read_text()
+    for prompt_file in (SR_ROOT / "prompts").glob("prompt-*.md"):
         role = prompt_file.stem.replace("prompt-", "")
         base = prompt_file.read_text()
         full = f"{base}\n\n---\n\n# 输出 Schema\n{schema}\n\n---\n\n# 本次审查的具体输入\n\n```diff\n{case['diff']}\n```\n\n**只输出 JSON, 不要任何解释。**"
@@ -117,13 +117,13 @@ def run_pipeline_for_case(case: dict, output_dir: Path) -> Path:
 
     # 调用 dispatcher (仅外部 worker)
     subprocess.run(
-        ["bash", str(BEE_ROOT / "lib" / "dispatcher.sh"), str(run_dir)],
+        ["bash", str(SR_ROOT / "lib" / "dispatcher.sh"), str(run_dir)],
         check=False
     )
 
     # 跑聚合器
     subprocess.run(
-        ["python3", str(BEE_ROOT / "lib" / "aggregator.py"), str(run_dir)],
+        ["python3", str(SR_ROOT / "lib" / "aggregator.py"), str(run_dir)],
         check=False
     )
 
@@ -145,7 +145,7 @@ def collect_predictions(run_dir: Path) -> list[dict]:
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dataset", type=Path, help="数据集目录或单个 JSON 文件")
-    parser.add_argument("--output-dir", type=Path, default=BEE_ROOT / "runs" / "backtest")
+    parser.add_argument("--output-dir", type=Path, default=SR_ROOT / "runs" / "backtest")
     parser.add_argument("--replay", type=Path, help="基于已存在的 run-dir 重新评估，不重新跑 pipeline")
     parser.add_argument("--skip-run", action="store_true", help="跳过 pipeline 执行，仅基于已有 findings 评估")
     args = parser.parse_args()
@@ -155,7 +155,7 @@ def main():
     elif args.dataset:
         cases = load_dataset(args.dataset)
     else:
-        cases = load_dataset(BEE_ROOT / "dataset")
+        cases = load_dataset(SR_ROOT / "dataset")
 
     print(f"📦 加载 {len(cases)} 个 case")
     if not cases and not args.replay:

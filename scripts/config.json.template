@@ -1,6 +1,6 @@
 {
   "version": "2.0.0",
-  "description": "BeeReview AI 蜂群代码 Review 系统配置 (v2: 注册表式 worker + ContextBundle)",
+  "description": "SuperReview 异构多模型协同代码 Review 系统配置 (v2: 注册表式 worker + ContextBundle)",
   "_registry_doc": "新增 worker 只需在 workers 下加一段: tool/model/role/timeout_seconds/prompt_template 必填; context_layers 声明注入哪几层上下文(L0 项目指纹/L1 角色定制/L2 变更); extra_context_hints 为 L1 角色 glob/关键词种子(Phase 3 消费); dimension 人读维度; modes 限定仅在某些 review_mode 下派发(缺省=全模式)。orchestrator 按本表枚举派发, 无需改主流程。",
   "workers": {
     "security": {
@@ -93,7 +93,7 @@
   "arbiter": {
     "tool": "cc-agent",
     "model": "opus",
-    "agent_name": "bee-arbiter"
+    "agent_name": "sr-arbiter"
   },
   "reviewer_l5": {
     "tool": "codex",
@@ -123,7 +123,7 @@
     "repair_penalty_per_attempt": 0.05
   },
   "lessons": {
-    "_doc": "R3-6/R3-7 领域经验库 (复利学习); 存 ~/.bee-review/<project>/domain_lessons/<role>.json",
+    "_doc": "R3-6/R3-7 领域经验库 (复利学习); 存 ~/.sr/<project>/domain_lessons/<role>.json",
     "weight_increment": 1.0,
     "decay_decrement": 1.0,
     "retire_floor": 0.0,

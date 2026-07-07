@@ -8,7 +8,7 @@
 
 set -uo pipefail
 
-USER_DIR="$HOME/.bee-review"
+USER_DIR="$HOME/.sr"
 MARKER="$USER_DIR/.health-check-done"
 SEEN_MARKER="$USER_DIR/.session-greeted"
 
@@ -32,16 +32,16 @@ echo "$TODAY" > "$SEEN_MARKER"
 
 # 向 CC 注入上下文 (写 stdout)
 cat <<'HINT_EOF'
-<bee-review-onboarding>
-🐝 BeeReview 插件已加载, 但尚未完成首次环境自检.
+<super-review-onboarding>
+🧬 SuperReview 插件已加载, 但尚未完成首次环境自检.
 
-如果用户提到 "bee-review"、"蜂群审查"、"代码 review" 等关键词, 或想用 /bee-review,
-建议先提醒用户运行 /bee-doctor 检查环境.
+如果用户提到 "super-review"、"异构多模型审查"、"代码 review" 等关键词, 或想用 /sr,
+建议先提醒用户运行 /sr-doctor 检查环境.
 
 提示模板:
-"💡 检测到您是首次使用 BeeReview, 建议先跑 /bee-doctor 检查环境配置是否就绪.
-完成自检后即可正常使用 /bee-review."
+"💡 检测到您是首次使用 SuperReview, 建议先跑 /sr-doctor 检查环境配置是否就绪.
+完成自检后即可正常使用 /sr."
 
 (此提示仅在用户从未跑过自检时显示, 每天最多一次.)
-</bee-review-onboarding>
+</super-review-onboarding>
 HINT_EOF

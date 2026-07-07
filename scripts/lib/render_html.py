@@ -1049,7 +1049,7 @@ def render_html(bundle: dict) -> str:
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>🐝 BeeReview 审查报告 · {esc(run_id)}</title>
+<title>🧬 SuperReview 审查报告 · {esc(run_id)}</title>
 <style>
 * {{ box-sizing: border-box; }}
 html {{ scroll-behavior: smooth; }}
@@ -1145,7 +1145,7 @@ th {{ background: #f6f8fa; font-weight: 600; }}
 <body>
 
 <nav class="toc">
-<h2>🐝 BeeReview 报告</h2>
+<h2>🧬 SuperReview 报告</h2>
 <div class="toc-section">— Part I · 决策层 —</div>
 <a href="#overview">📊 概览</a>
 <a href="#verdict">🎯 最终 Verdict</a>
@@ -1168,7 +1168,7 @@ th {{ background: #f6f8fa; font-weight: 600; }}
 
 <main class="main">
 
-<h1>🐝 BeeReview 审查报告</h1>
+<h1>🧬 SuperReview 审查报告</h1>
 
 <section id="overview">
 <table style="width:auto;min-width:500px;">
@@ -1270,7 +1270,7 @@ th {{ background: #f6f8fa; font-weight: 600; }}
 </section>
 
 <div class="footer">
-  <p>📄 BeeReview 审查报告 · 生成于 {datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}</p>
+  <p>📄 SuperReview 审查报告 · 生成于 {datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}</p>
   <p>(◕‿◕✿) 焦点科技 AI 助手</p>
 </div>
 

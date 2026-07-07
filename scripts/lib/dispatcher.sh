@@ -14,7 +14,7 @@ set -uo pipefail
 
 RUN_DIR="${1:?run dir required}"
 LIB_DIR="$(dirname "$(realpath "$0")")"
-BEE_DIR="$(dirname "$LIB_DIR")"
+SR_DIR="$(dirname "$LIB_DIR")"
 
 if [[ ! -d "$RUN_DIR/context" ]]; then
   echo "[ERROR] $RUN_DIR/context not found" >&2
@@ -24,8 +24,8 @@ mkdir -p "$RUN_DIR/findings"
 
 # 优先读 runtime-config.json (probe.sh 生成), 否则 fallback 到原始 config
 RUNTIME_CONFIG="$RUN_DIR/runtime-config.json"
-ORIG_CONFIG="$BEE_DIR/config.json"
-[[ ! -f "$ORIG_CONFIG" ]] && ORIG_CONFIG="$BEE_DIR/config.json.template"
+ORIG_CONFIG="$SR_DIR/config.json"
+[[ ! -f "$ORIG_CONFIG" ]] && ORIG_CONFIG="$SR_DIR/config.json.template"
 
 CONFIG_TO_USE="$ORIG_CONFIG"
 [[ -f "$RUNTIME_CONFIG" ]] && CONFIG_TO_USE="$RUNTIME_CONFIG"
@@ -35,7 +35,7 @@ if [[ ! -f "$CONFIG_TO_USE" ]]; then
   exit 1
 fi
 
-echo "🐝 BeeReview dispatcher 启动 ($(date +%H:%M:%S))"
+echo "🧬 SuperReview dispatcher 启动 ($(date +%H:%M:%S))"
 echo "   config: $CONFIG_TO_USE"
 
 PIDS=()

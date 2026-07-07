@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-stats.py - BeeReview 监控与统计
+stats.py - SuperReview 监控与统计
 
 扫描历史 runs/，输出:
   - 每个 worker 的累计 finding 数 / 独有发现数 / 贡献度
@@ -21,13 +21,13 @@ from datetime import datetime, timedelta
 from collections import defaultdict
 
 
-BEE_ROOT = Path(__file__).resolve().parent.parent
+SR_ROOT = Path(__file__).resolve().parent.parent
 REPORTS_DIR = Path.home() / "Documents" / "reports"
 
 
 def load_runs(window_days: int = 30) -> list[dict]:
     """加载最近 N 天的 run 数据"""
-    runs_dir = BEE_ROOT / "runs"
+    runs_dir = SR_ROOT / "runs"
     if not runs_dir.exists():
         return []
 
@@ -146,7 +146,7 @@ def render_html(stats: dict, window_days: int) -> str:
     )
 
     return f"""<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="UTF-8"><title>BeeReview 监控报告</title>
+<html lang="zh-CN"><head><meta charset="UTF-8"><title>SuperReview 监控报告</title>
 <style>
 * {{ box-sizing: border-box; }}
 body {{ margin:0; font-family:-apple-system,"PingFang SC",sans-serif; background:#f6f8fa; color:#1f2328; line-height:1.6; }}
@@ -174,7 +174,7 @@ code {{ background:#eff1f3; padding:2px 6px; border-radius:4px; }}
 <a href="#verdicts">4. Verdict 分布</a>
 </nav>
 <main class="main">
-<h1>🐝 BeeReview 监控报告</h1>
+<h1>🧬 SuperReview 监控报告</h1>
 <p style="color:#6e7681">窗口期: 最近 {window_days} 天 · 生成时间: {datetime.utcnow().isoformat()}Z</p>
 
 <section id="summary">
@@ -226,7 +226,7 @@ def main():
     runs = load_runs(args.window)
     stats = compute_stats(runs)
 
-    out_html = args.output or REPORTS_DIR / f"{datetime.utcnow().strftime('%Y-%m-%d')}-bee-review-stats.html"
+    out_html = args.output or REPORTS_DIR / f"{datetime.utcnow().strftime('%Y-%m-%d')}-sr-stats.html"
     out_html.write_text(render_html(stats, args.window), encoding="utf-8")
     print(f"✅ HTML 报告: {out_html}")
 

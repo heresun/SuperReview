@@ -1,60 +1,60 @@
 ---
-description: 🐝 启动 BeeReview AI 蜂群代码审查 (v1.9+ 支持多入口调用链)
+description: 🧬 启动 SuperReview 异构多模型协同代码审查 (v1.9+ 支持多入口调用链)
 argument-hint: <自然语言描述 或 文件路径 或 --entry FQN [--entry FQN ...] 或 --legacy-args>
 ---
 
-# /bee-review - AI 蜂群代码审查
+# /sr - 异构多模型协同代码审查
 
 **v1.9+ 新增**: 支持<strong>多入口合并调用链</strong>, 自动识别共享 Service / Mapper, 揭示跨入口副作用串扰。
 
 ## 用法示例
 
 ```
-/bee-review PhotoController.java              # 审查文件
-/bee-review 看看 PaymentService.refund        # 审查方法
-/bee-review 审查 src/payment 目录              # 审查目录
-/bee-review 我刚改的代码                       # git diff HEAD
-/bee-review PR 123                            # 审查 PR
-/bee-review 快速看下 Util.java                 # 快速模式
-/bee-review 深度审查 OrderService.java         # 深度模式
-/bee-review Secrets.java 别外发                # 内网模式
-/bee-review 只看安全 Login.java                # 仅安全 worker
-/bee-review --file Foo.java --with-deps 2     # 兼容老语法
+/sr PhotoController.java              # 审查文件
+/sr 看看 PaymentService.refund        # 审查方法
+/sr 审查 src/payment 目录              # 审查目录
+/sr 我刚改的代码                       # git diff HEAD
+/sr PR 123                            # 审查 PR
+/sr 快速看下 Util.java                 # 快速模式
+/sr 深度审查 OrderService.java         # 深度模式
+/sr Secrets.java 别外发                # 内网模式
+/sr 只看安全 Login.java                # 仅安全 worker
+/sr --file Foo.java --with-deps 2     # 兼容老语法
 
 # v1.8 单入口调用链审查
-/bee-review com.xxx.PhotoController.uploadPhoto       # FQN 入口
-/bee-review 沿着 OrderController.create 一路追到 dao   # 自然语言
-/bee-review --entry com.xxx.PayService.refund --trace-depth 3
+/sr com.xxx.PhotoController.uploadPhoto       # FQN 入口
+/sr 沿着 OrderController.create 一路追到 dao   # 自然语言
+/sr --entry com.xxx.PayService.refund --trace-depth 3
 
 # v1.9+ 多入口合并审查 (识别共享节点)
-/bee-review --entry com.xxx.OrderController.create \
+/sr --entry com.xxx.OrderController.create \
             --entry com.xxx.OrderController.cancel \
             --entry com.xxx.OrderController.refund   # 同 Controller 多方法
-/bee-review --entries com.xxx.OrderController.create,com.xxx.UserController.register  # 便捷写法
-/bee-review 审查 OrderController 的 create、cancel 和 refund                       # 自然语言
-/bee-review 一起审 OrderController.placeOrder 和 StockController.deduct            # 跨 Controller
+/sr --entries com.xxx.OrderController.create,com.xxx.UserController.register  # 便捷写法
+/sr 审查 OrderController 的 create、cancel 和 refund                       # 自然语言
+/sr 一起审 OrderController.placeOrder 和 StockController.deduct            # 跨 Controller
 ```
 
 ## 你的任务
 
 参数 (args): $ARGUMENTS
 
-你是 BeeReview 启动器。按以下流程处理:
+你是 SuperReview 启动器。按以下流程处理:
 
 ### Step 0: 环境自检 (首次使用)
 
 ```bash
-BEE_ROOT="${CLAUDE_PLUGIN_ROOT:?CLAUDE_PLUGIN_ROOT not set}"
-HEALTH_MARKER="$HOME/.bee-review/.health-check-done"
+SR_ROOT="${CLAUDE_PLUGIN_ROOT:?CLAUDE_PLUGIN_ROOT not set}"
+HEALTH_MARKER="$HOME/.sr/.health-check-done"
 
 # 首次使用自动跑 health-check
 if [[ ! -f "$HEALTH_MARKER" ]] && [[ "$ARGUMENTS" != *"--skip-health-check"* ]]; then
-  bash "${BEE_ROOT}/scripts/lib/health-check.sh"
+  bash "${SR_ROOT}/scripts/lib/health-check.sh"
   HEALTH_EXIT=$?
   
   if [[ $HEALTH_EXIT -eq 1 ]]; then
     # 必需缺失 → 阻止
-    echo "❌ 环境检查失败, 请先 /bee-doctor --fix"
+    echo "❌ 环境检查失败, 请先 /sr-doctor --fix"
     exit 1
   fi
 fi
@@ -74,12 +74,12 @@ fi
 
 ```bash
 # 调用 intent_parser.py 解析意图
-python3 "${BEE_ROOT}/scripts/lib/intent_parser.py" "$ARGUMENTS" > /tmp/bee-intent.json
+python3 "${SR_ROOT}/scripts/lib/intent_parser.py" "$ARGUMENTS" > /tmp/sr-intent.json
 
 # 输出含: mode, target, params (来自修饰词), applied_modifiers
 ```
 
-读取 `/tmp/bee-intent.json`, 提取:
+读取 `/tmp/sr-intent.json`, 提取:
 - `mode`: file / method / dir / diff / pr / revision / entry / legacy
 - `target`: 原始目标字符串 (可能需要 fuzzy matching)
 - `params`: 修饰词带来的参数 (skip_l5, workers, privacy, trace_call_graph 等)
@@ -107,7 +107,7 @@ python3 "${BEE_ROOT}/scripts/lib/intent_parser.py" "$ARGUMENTS" > /tmp/bee-inten
 
 ```bash
 # 文件路径不精确时调 fuzzy_matcher.py
-python3 "${BEE_ROOT}/scripts/lib/fuzzy_matcher.py" find-file "<target>" --cwd "$(pwd)" > /tmp/fuzzy.json
+python3 "${SR_ROOT}/scripts/lib/fuzzy_matcher.py" find-file "<target>" --cwd "$(pwd)" > /tmp/fuzzy.json
 ```
 
 读取结果:
@@ -127,11 +127,11 @@ python3 "${BEE_ROOT}/scripts/lib/fuzzy_matcher.py" find-file "<target>" --cwd "$
 # 2. 对每个入口拆分 FQN: 最后一段是 method, 前面是 class FQN
 # 3. 短 FQN (Class.method) 时用 fuzzy_matcher 找文件
 for entry in "${ENTRIES[@]}"; do
-  python3 "${BEE_ROOT}/scripts/lib/fuzzy_matcher.py" find-file "<class>.java" --cwd "$(pwd)"
+  python3 "${SR_ROOT}/scripts/lib/fuzzy_matcher.py" find-file "<class>.java" --cwd "$(pwd)"
 done
 # 4. 探测共同的 project root (所有入口必须在同一 project)
 #    - 多个入口探测到不同 root 时, 报错并提示用户拆分
-# 5. 将以下字段写入 /tmp/bee-plan.json:
+# 5. 将以下字段写入 /tmp/sr-plan.json:
 #    - entries: list[FQN]                 ⬅ (v1.9+) 完整入口列表
 #    - entry_fqn: 第一个入口 (向后兼容)
 #    - entry_files: list[绝对路径]         ⬅ (v1.9+) 每个入口的源文件
@@ -150,9 +150,9 @@ done
 ### Step 4: 智能默认补全
 
 ```bash
-python3 "${BEE_ROOT}/scripts/lib/smart_defaults.py" \
+python3 "${SR_ROOT}/scripts/lib/smart_defaults.py" \
   --target "<resolved-path>" \
-  --mode "<mode>" > /tmp/bee-defaults.json
+  --mode "<mode>" > /tmp/sr-defaults.json
 ```
 
 读取 defaults, 合并优先级:
@@ -160,18 +160,18 @@ python3 "${BEE_ROOT}/scripts/lib/smart_defaults.py" \
 2. smart_defaults.py 的智能默认 (已含用户偏好覆盖)
 3. config.json 兜底默认 [最低]
 
-合并后写入 `/tmp/bee-plan.json` (最终 plan)。
+合并后写入 `/tmp/sr-plan.json` (最终 plan)。
 
 ### Step 5: 反向确认 (Layer 4)
 
 ```bash
 # 先判断是否应该跳过确认
-SKIP=$(python3 "${BEE_ROOT}/scripts/lib/confirmation.py" should-skip --plan /tmp/bee-plan.json)
+SKIP=$(python3 "${SR_ROOT}/scripts/lib/confirmation.py" should-skip --plan /tmp/sr-plan.json)
 SKIP_FLAG=$(echo "$SKIP" | python3 -c "import json,sys;print(json.load(sys.stdin)['skip'])")
 
 if [[ "$SKIP_FLAG" != "True" ]]; then
   # 展示确认面板
-  python3 "${BEE_ROOT}/scripts/lib/confirmation.py" render --plan /tmp/bee-plan.json
+  python3 "${SR_ROOT}/scripts/lib/confirmation.py" render --plan /tmp/sr-plan.json
 fi
 ```
 
@@ -182,22 +182,22 @@ fi
 - `?` → 调用 `confirmation.py render --show-explain` 展示规则
 - 其他 → 询问澄清
 
-### Step 6: 委派给 bee-orchestrator
+### Step 6: 委派给 sr-orchestrator
 
 ```bash
-# 把 /tmp/bee-plan.json 传给 orchestrator
+# 把 /tmp/sr-plan.json 传给 orchestrator
 ```
 
 使用 Agent tool 调用:
-- subagent_type: bee-orchestrator (如已注册) 或 general-purpose
+- subagent_type: sr-orchestrator (如已注册) 或 general-purpose
 - model: opus
-- prompt: 包含 plan 路径 + bee-orchestrator agent 内容
+- prompt: 包含 plan 路径 + sr-orchestrator agent 内容
 
 ### Step 7: 完成后记录偏好
 
 ```bash
 # orchestrator 完成后, 用真实使用的参数记录到偏好库
-python3 "${BEE_ROOT}/scripts/lib/preference_store.py" learn \
+python3 "${SR_ROOT}/scripts/lib/preference_store.py" learn \
   --target "<final-target>" \
   --params "<final-params-json>" \
   --verdict "<final-verdict>"
@@ -232,7 +232,7 @@ python3 "${BEE_ROOT}/scripts/lib/preference_store.py" learn \
 | intent_parser 返回 mode=unknown | 询问用户具体审查什么 |
 | fuzzy_matcher count=0 | 提示用户检查路径或换关键字 |
 | fuzzy_matcher count>1 | 列出候选, 让用户选 |
-| 健康检查必需缺失 | 阻止, 指引 /bee-doctor --fix |
+| 健康检查必需缺失 | 阻止, 指引 /sr-doctor --fix |
 | 当前不在 git 仓库 + 无 target | 提示 cd 或具体指定 |
 | 估算成本超 max_cost | 询问是否继续 |
 | mode=entry 且 javalang 缺失 | 阻止, 提示 `pip3 install --user --break-system-packages javalang` |
@@ -245,7 +245,7 @@ python3 "${BEE_ROOT}/scripts/lib/preference_store.py" learn \
 ## 严格要求
 
 - ✅ 你**只负责启动**编排器, 不要自己做代码审查
-- ✅ 你**不要**修改 ${BEE_ROOT}/ 下的插件文件
+- ✅ 你**不要**修改 ${SR_ROOT}/ 下的插件文件
 - ✅ 首次使用必须先自检
 - ✅ 自然语言模式必须经过 intent_parser → fuzzy_matcher → smart_defaults → confirmation 完整链路
 - ✅ 关键决策展示给用户 (除非显式 no_confirm)
@@ -254,7 +254,7 @@ python3 "${BEE_ROOT}/scripts/lib/preference_store.py" learn \
 ## 输出格式
 
 ```
-🐝 BeeReview 启动 (v1.6.0)
+🧬 SuperReview 启动 (v1.6.0)
 
 【解析】
   原始输入: <user input>

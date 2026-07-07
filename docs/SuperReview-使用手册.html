@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>🐝 BeeReview 使用手册 v2.1</title>
+<title>🧬 SuperReview 使用手册 v2.2</title>
 <style>
   :root{
     --honey:#f5a623; --honey-dark:#d9870a; --honey-light:#fff8ec;
@@ -103,7 +103,7 @@
 <div id="overlay"></div>
 
 <nav id="toc">
-  <div class="brand">🐝 BeeReview<small>AI 蜂群代码审查 · 使用手册 v2.1</small></div>
+  <div class="brand">🧬 SuperReview<small>异构多模型协同代码审查 · 使用手册 v2.2</small></div>
   <div class="grp">入门</div>
   <ul>
     <li><a href="#intro">1. 这是什么</a></li>
@@ -112,8 +112,8 @@
   </ul>
   <div class="grp">命令与交互</div>
   <ul>
-    <li><a href="#cmd-review">4. /bee-review 命令</a></li>
-    <li><a href="#cmd-doctor">5. /bee-doctor 与 /bee-workers</a></li>
+    <li><a href="#cmd-review">4. /sr 命令</a></li>
+    <li><a href="#cmd-doctor">5. /sr-doctor 与 /sr-workers</a></li>
     <li><a href="#nl">6. 自然语言交互</a></li>
     <li><a href="#defaults">7. 智能默认引擎</a></li>
     <li><a href="#confirm">8. 反向确认 & 偏好学习</a></li>
@@ -150,9 +150,9 @@
 
 <main>
   <header class="hero">
-    <h1>🐝 BeeReview 使用手册</h1>
-    <p>AI 蜂群代码审查系统 —— 跨厂商异构多模型协同 (Claude + DeepSeek + Qwen + GPT-5)，专门帮你找<strong>代码本身的逻辑/业务/安全 bug</strong>。</p>
-    <p style="font-size:13px;">文档版本 v2.1 · 生成日期 2026-06-04 · 编纂：焦小糖 (焦点科技)</p>
+    <h1>🧬 SuperReview 使用手册</h1>
+    <p>异构多模型协同代码审查系统 —— 跨厂商异构多模型协同 (Claude + DeepSeek + Qwen + GPT-5)，专门帮你找<strong>代码本身的逻辑/业务/安全 bug</strong>。</p>
+    <p style="font-size:13px;">文档版本 v2.2 · 生成日期 2026-06-04 · 编纂：焦小糖 (焦点科技)</p>
     <div class="badges">
       <span>自然语言交互</span><span>5+1 Worker</span><span>全程留痕</span>
       <span>Harness 校验</span><span>领域经验库</span><span>统一 HTML 报告</span><span>L1.5 业务契约</span>
@@ -162,8 +162,8 @@
   <!-- 1 -->
   <section id="intro">
     <h2>1. 这是什么</h2>
-    <p><strong>BeeReview 是代码审查工具，不是变更对比工具。</strong>它关心的是"这段代码本身写对了吗"，而不是"和老代码相比改了什么"。</p>
-    <p>核心理念：不同厂商的 LLM 训练数据独立、错误模式互补。BeeReview 用 <strong>5+1 个角色化 AI Worker</strong> 各专攻一个维度，再用 <strong>Severity 分层聚合</strong> + <strong>Opus 仲裁</strong> 给结论，从而显著降低单模型漏报率，且单次成本低于纯 Opus 方案。</p>
+    <p><strong>SuperReview 是代码审查工具，不是变更对比工具。</strong>它关心的是"这段代码本身写对了吗"，而不是"和老代码相比改了什么"。</p>
+    <p>核心理念：不同厂商的 LLM 训练数据独立、错误模式互补。SuperReview 用 <strong>5+1 个角色化 AI Worker</strong> 各专攻一个维度，再用 <strong>Severity 分层聚合</strong> + <strong>Opus 仲裁</strong> 给结论，从而显著降低单模型漏报率，且单次成本低于纯 Opus 方案。</p>
     <div class="flow"><pre>          ┌──────────── Claude Code (Opus) — 总指挥 / 编排 ────────────┐
           ▼                          ▼                         ▼
    🛡 security  🧹 maintainability   🧠 logic  ⚡ performance   😈 adversary  🔗 business-flow
@@ -177,7 +177,7 @@
               L5 复审 (GPT-5) → 第三方独立复核
                          ▼
                      人工终审 (L6)</pre></div>
-    <div class="note"><b>关键定位：</b>verdict 永远是 <b>advisory（建议性）</b>而非 blocking，人工终审是必经步骤。BeeReview 给你高质量的"重点清单"，但不替你拍板合并。</div>
+    <div class="note"><b>关键定位：</b>verdict 永远是 <b>advisory（建议性）</b>而非 blocking，人工终审是必经步骤。SuperReview 给你高质量的"重点清单"，但不替你拍板合并。</div>
   </section>
 
   <!-- 2 -->
@@ -204,23 +204,23 @@ pip3 install --user --break-system-packages javalang</code></pre>
 
     <h3>2.2 插件安装</h3>
     <pre><code># 方式 1: 从 marketplace（推荐）
-/plugin marketplace add focus-tech/bee-review
-/plugin install bee-review@bee-review
+/plugin marketplace add heresun/SuperReview
+/plugin install super-review@super-review
 
 # 方式 2: 本地路径（开发调试）
-/plugin marketplace add ~/AIProjects/bee-review
-/plugin install bee-review@bee-review</code></pre>
+/plugin marketplace add ~/AIProjects/SuperReview
+/plugin install super-review@super-review</code></pre>
     <div class="warn"><b>注意：</b>必须经 <code>/plugin install</code> 安装（让 <code>CLAUDE_PLUGIN_ROOT</code> 正确注入），不要手动 <code>cp</code> 插件目录。</div>
 
     <h3>2.3 环境自检</h3>
-    <p>首次使用 <code>/bee-review</code> 会自动跑一次自检；也可手动运行。三个自检工具：</p>
+    <p>首次使用 <code>/sr</code> 会自动跑一次自检；也可手动运行。三个自检工具：</p>
     <table>
       <tr><th>命令</th><th>作用</th><th>退出码</th></tr>
-      <tr><td><code>/bee-doctor</code></td><td>诊断依赖/认证/插件资源/配置，<code>--fix</code> 自动修复可修项</td><td>0=合规 / 1=必需缺失 / 2=可选缺失</td></tr>
-      <tr><td><code>/bee-workers</code></td><td>实测 5 个 worker 真实可用性（含模型 ping）</td><td>—</td></tr>
-      <tr><td><code>health-check.sh</code></td><td>底层脚本（<code>--json/--quiet/--mark-done</code>）</td><td>同 /bee-doctor</td></tr>
+      <tr><td><code>/sr-doctor</code></td><td>诊断依赖/认证/插件资源/配置，<code>--fix</code> 自动修复可修项</td><td>0=合规 / 1=必需缺失 / 2=可选缺失</td></tr>
+      <tr><td><code>/sr-workers</code></td><td>实测 5 个 worker 真实可用性（含模型 ping）</td><td>—</td></tr>
+      <tr><td><code>health-check.sh</code></td><td>底层脚本（<code>--json/--quiet/--mark-done</code>）</td><td>同 /sr-doctor</td></tr>
     </table>
-    <div class="tip"><b>提示：</b><code>/bee-doctor --fix</code> 会创建 <code>~/.bee-review/</code> 目录、复制 config 模板、修正脚本权限，但<b>不会</b>自动安装系统级依赖（python3/jq/opencode/codex 需你手动装）。</div>
+    <div class="tip"><b>提示：</b><code>/sr-doctor --fix</code> 会创建 <code>~/.sr/</code> 目录、复制 config 模板、修正脚本权限，但<b>不会</b>自动安装系统级依赖（python3/jq/opencode/codex 需你手动装）。</div>
   </section>
 
   <!-- 3 -->
@@ -228,37 +228,37 @@ pip3 install --user --break-system-packages javalang</code></pre>
     <h2>3. 快速开始</h2>
     <p>不需要记参数，直接说人话即可：</p>
     <pre><code># 审查现有代码（核心场景）
-/bee-review PhotoController.java
-/bee-review 看下 PaymentService.refund 有没有 bug
-/bee-review 审查 src/payment 目录
+/sr PhotoController.java
+/sr 看下 PaymentService.refund 有没有 bug
+/sr 审查 src/payment 目录
 
 # 审查变更（PR/diff 场景）
-/bee-review                       # 当前未提交变更 (git diff HEAD)
-/bee-review PR 123
-/bee-review 我刚改的代码
+/sr                       # 当前未提交变更 (git diff HEAD)
+/sr PR 123
+/sr 我刚改的代码
 
 # 调用链审查（端到端追溯）
-/bee-review 沿着 OrderController.create 一路追到 dao</code></pre>
+/sr 沿着 OrderController.create 一路追到 dao</code></pre>
     <p>无论哪种输入，Worker 都<strong>审查代码本身</strong>找 bug，而非纠结变更细节。</p>
   </section>
 
   <!-- 4 -->
   <section id="cmd-review">
-    <h2>4. /bee-review 命令</h2>
+    <h2>4. /sr 命令</h2>
     <p>系统按输入开头<strong>自动二选一</strong>：以 <code>--</code> 开头 → legacy 严格参数模式；其他 → 自然语言模式（主路径）。</p>
 
     <h3>4.1 自然语言示例</h3>
     <table>
       <tr><th>你输入</th><th>系统理解</th></tr>
-      <tr><td><code>/bee-review PhotoController.java</code></td><td>审查该文件</td></tr>
-      <tr><td><code>/bee-review 看看 PaymentService.refund</code></td><td>审查该方法</td></tr>
-      <tr><td><code>/bee-review 审查 src/payment 目录</code></td><td>审查目录</td></tr>
-      <tr><td><code>/bee-review 我刚改的代码</code></td><td>git diff HEAD</td></tr>
-      <tr><td><code>/bee-review PR 123</code></td><td>审查 PR #123</td></tr>
-      <tr><td><code>/bee-review 快速看下 Util.java</code></td><td>快速模式（少 worker、跳 L5）</td></tr>
-      <tr><td><code>/bee-review 深度审查 OrderService.java</code></td><td>深度模式（依赖 2 层 + L5）</td></tr>
-      <tr><td><code>/bee-review Secrets.java 别外发</code></td><td>内网模式（不调外部 worker）</td></tr>
-      <tr><td><code>/bee-review 审查 OrderController 的 create、cancel 和 refund</code></td><td>多入口合并审查</td></tr>
+      <tr><td><code>/sr PhotoController.java</code></td><td>审查该文件</td></tr>
+      <tr><td><code>/sr 看看 PaymentService.refund</code></td><td>审查该方法</td></tr>
+      <tr><td><code>/sr 审查 src/payment 目录</code></td><td>审查目录</td></tr>
+      <tr><td><code>/sr 我刚改的代码</code></td><td>git diff HEAD</td></tr>
+      <tr><td><code>/sr PR 123</code></td><td>审查 PR #123</td></tr>
+      <tr><td><code>/sr 快速看下 Util.java</code></td><td>快速模式（少 worker、跳 L5）</td></tr>
+      <tr><td><code>/sr 深度审查 OrderService.java</code></td><td>深度模式（依赖 2 层 + L5）</td></tr>
+      <tr><td><code>/sr Secrets.java 别外发</code></td><td>内网模式（不调外部 worker）</td></tr>
+      <tr><td><code>/sr 审查 OrderController 的 create、cancel 和 refund</code></td><td>多入口合并审查</td></tr>
     </table>
 
     <h3>4.2 Legacy 参数表</h3>
@@ -288,19 +288,19 @@ pip3 install --user --break-system-packages javalang</code></pre>
 
   <!-- 5 -->
   <section id="cmd-doctor">
-    <h2>5. /bee-doctor 与 /bee-workers</h2>
-    <h3>5.1 /bee-doctor — 环境诊断</h3>
-    <pre><code>/bee-doctor            # 彩色诊断报告
-/bee-doctor --json     # 机器可读
-/bee-doctor --fix      # 自动修复可修项（建目录 / 复制 config / 修权限）</code></pre>
+    <h2>5. /sr-doctor 与 /sr-workers</h2>
+    <h3>5.1 /sr-doctor — 环境诊断</h3>
+    <pre><code>/sr-doctor            # 彩色诊断报告
+/sr-doctor --json     # 机器可读
+/sr-doctor --fix      # 自动修复可修项（建目录 / 复制 config / 修权限）</code></pre>
 
-    <h3>5.2 /bee-workers — Worker 可用性实测</h3>
-    <pre><code>/bee-workers              # 完整检测（约 30~60s，含模型 ping）
-/bee-workers --quick      # 仅查工具/认证（约 2s）
-/bee-workers --json       # CI/监控对接
-/bee-workers --worker logic   # 只测某个</code></pre>
+    <h3>5.2 /sr-workers — Worker 可用性实测</h3>
+    <pre><code>/sr-workers              # 完整检测（约 30~60s，含模型 ping）
+/sr-workers --quick      # 仅查工具/认证（约 2s）
+/sr-workers --json       # CI/监控对接
+/sr-workers --worker logic   # 只测某个</code></pre>
     <p>6 种状态：<code>ok</code>（完全可用）、<code>ok_quick</code>（快速确认）、<code>ok_empty</code>（<strong>假可用</strong>——调通但 prompt 没传到 LLM，实际审查会自动降级）、<code>unauthed</code>（已装未登录）、<code>not_installed</code>、<code>timeout</code>。</p>
-    <div class="note"><b>ok_empty 是什么？</b>OpenCode 的 caching bug / 限流会导致 prompt 全被缓存却没真正喂给模型（特征：input_tokens&lt;50、cache_write&gt;1000、无文本输出）。BeeReview 运行时会自动捕获并降级到本机 Claude Agent，所以<strong>即使降级，5 个维度永远齐全</strong>。</div>
+    <div class="note"><b>ok_empty 是什么？</b>OpenCode 的 caching bug / 限流会导致 prompt 全被缓存却没真正喂给模型（特征：input_tokens&lt;50、cache_write&gt;1000、无文本输出）。SuperReview 运行时会自动捕获并降级到本机 Claude Agent，所以<strong>即使降级，5 个维度永远齐全</strong>。</div>
   </section>
 
   <!-- 6 -->
@@ -368,7 +368,7 @@ pip3 install --user --break-system-packages javalang</code></pre>
     <p><strong>何时自动跳过确认：</strong>你说了"直接开始/别问了"、或小文件（&lt;100 行）、或你的偏好设置 <code>auto_confirm=true</code>。<code>dry-run</code> 永不跳过。</p>
 
     <h3>8.2 偏好学习</h3>
-    <p>系统把每次实际用的参数记到 <code>~/.bee-review/user-preferences.json</code>（保留最近 50 条）。同类文件<strong>累计 ≥ 3 次</strong>后形成个人默认：</p>
+    <p>系统把每次实际用的参数记到 <code>~/.sr/user-preferences.json</code>（保留最近 50 条）。同类文件<strong>累计 ≥ 3 次</strong>后形成个人默认：</p>
     <ul>
       <li>出现频次 &gt;50% 的 worker → 成为该类型默认 worker</li>
       <li>with_deps 众数 → 成为默认深度</li>
@@ -394,11 +394,11 @@ pip3 install --user --break-system-packages javalang</code></pre>
     <h2>10. 调用链 & 共享节点</h2>
     <p>调用链审查（call-graph-review）沿 Spring DI 注入关系，把 Controller→Service→Mapper→SQL 整条链路拼起来一起审，专抓<strong>跨层语义漂移</strong>（单位/精度/null 语义/事务边界错层）。</p>
     <pre><code># 单入口
-/bee-review --entry com.xxx.OrderController.create --trace-depth 3
+/sr --entry com.xxx.OrderController.create --trace-depth 3
 # 多入口（识别共享节点）
-/bee-review --entries com.xxx.OrderController.create,com.xxx.OrderController.cancel
+/sr --entries com.xxx.OrderController.create,com.xxx.OrderController.cancel
 # 自然语言
-/bee-review 一起审 OrderController.create 和 cancel</code></pre>
+/sr 一起审 OrderController.create 和 cancel</code></pre>
     <h3>共享节点（shared_nodes）</h3>
     <p>被 <strong>2 个及以上入口共同调用</strong>的 Service/Mapper 方法 = 高风险点，由 <code>business-flow</code> worker 专项检查 5 类串扰：</p>
     <ul>
@@ -449,7 +449,7 @@ pip3 install --user --break-system-packages javalang</code></pre>
 ## 验收标准
 - AC1: 并发退款不超额
 ## 关联代码: RefundService.refund</code></pre>
-    <p>之后跑 <code>/bee-review</code>，<code>logic</code> 和 <code>business-flow</code> worker 会<strong>自动</strong>拿到业务契约。系统按"FR 正文是否提到被审文件/类名"做相关性筛选，相关的标 ⭐ 优先注入。<strong>没有需求文档也不报错</strong>（完全向后兼容）。</p>
+    <p>之后跑 <code>/sr</code>，<code>logic</code> 和 <code>business-flow</code> worker 会<strong>自动</strong>拿到业务契约。系统按"FR 正文是否提到被审文件/类名"做相关性筛选，相关的标 ⭐ 优先注入。<strong>没有需求文档也不报错</strong>（完全向后兼容）。</p>
 
     <h3>12.2 不变量驱动审查法</h3>
     <p>logic worker 拿到契约后按三步法审查：</p>
@@ -466,10 +466,10 @@ pip3 install --user --break-system-packages javalang</code></pre>
     <h2>13. 五层审查流程</h2>
     <table>
       <tr><th>层</th><th>角色</th><th>模型</th><th>做什么</th></tr>
-      <tr><td>L1 编排</td><td>bee-orchestrator</td><td>Opus</td><td>解析输入 → 风险评级 → 建工作区 → 构建 ContextBundle → 生成 prompt → 探测可用性 → 并行派发 → 聚合 → 移交仲裁（只编排不下结论）</td></tr>
+      <tr><td>L1 编排</td><td>sr-orchestrator</td><td>Opus</td><td>解析输入 → 风险评级 → 建工作区 → 构建 ContextBundle → 生成 prompt → 探测可用性 → 并行派发 → 聚合 → 移交仲裁（只编排不下结论）</td></tr>
       <tr><td>Worker</td><td>6 个审查员</td><td>异构</td><td>各自单维度审查，独立产出 JSON，<strong>不允许互相参考</strong></td></tr>
       <tr><td>L3 聚合</td><td>aggregator.py</td><td>纯 Python（无 LLM）</td><td>harness 校验 → Severity 分层 → 去重 → 健康分 → 写 aggregated.json + manifest.json</td></tr>
-      <tr><td>L4 仲裁</td><td>bee-arbiter</td><td>Opus</td><td>逐条复核 critical，读真实代码做业务校准，定 verdict，蒸馏经验，生成 HTML</td></tr>
+      <tr><td>L4 仲裁</td><td>sr-arbiter</td><td>Opus</td><td>逐条复核 critical，读真实代码做业务校准，定 verdict，蒸馏经验，生成 HTML</td></tr>
       <tr><td>L5 复审</td><td>第三方</td><td>Codex + GPT-5</td><td>仅 critical 时触发，标记遗漏/过激/不准确</td></tr>
     </table>
     <div class="note"><b>信任边界（关键设计）：</b>算健康分等硬信号的"裁判"是<b>纯代码</b>（aggregator.py + dispatcher.sh），不是 CC 也不是 Codex——file 存在性、行号合法性、evidence 比对都是机械确定性核对，无模型主观空间。Claude 决定"何时跑"，但数值是代码算的，<b>Claude 改不了结果</b>。以磁盘留痕文件为准，不以转述为准。</div>
@@ -478,7 +478,7 @@ pip3 install --user --break-system-packages javalang</code></pre>
   <!-- 14 -->
   <section id="severity">
     <h2>14. Severity 分层聚合</h2>
-    <p>与传统"多数投票"不同，BeeReview 按严重程度采用不同聚合策略——真正的 bug 往往只有最敏感的 worker 能发现，多数投票会过滤掉关键警报：</p>
+    <p>与传统"多数投票"不同，SuperReview 按严重程度采用不同聚合策略——真正的 bug 往往只有最敏感的 worker 能发现，多数投票会过滤掉关键警报：</p>
     <table>
       <tr><th>Severity</th><th>聚合逻辑</th><th>归宿</th></tr>
       <tr><td><span class="pill p-crit">critical</span></td><td><strong>OR</strong>（任一 worker 报告即升级）</td><td>must_fix；单 reporter 加入 needs_arbitration</td></tr>
@@ -540,7 +540,7 @@ pip3 install --user --break-system-packages javalang</code></pre>
     → 复现则 hits+1、weight↑；误报则 weight↓→retired(反向衰减刹车)
       → 下次 review：高权重经验注入 L1「重点关注清单」(仅提示，不抑制新发现)</pre></div>
     <ul>
-      <li><strong>存储</strong>：<code>~/.bee-review/&lt;project&gt;/domain_lessons/&lt;role&gt;.json</code>（按项目隔离，不进被审仓库）</li>
+      <li><strong>存储</strong>：<code>~/.sr/&lt;project&gt;/domain_lessons/&lt;role&gt;.json</code>（按项目隔离，不进被审仓库）</li>
       <li><strong>相似判定</strong>：精确签名 <code>cwe + category + 归一化关键词</code></li>
       <li><strong>价值闸门</strong>：只记 arbiter 确认为真的；needs_human 不入库（防污染）</li>
       <li><strong>时间衰减</strong>：<code>weight_effective = weight × 0.5^(未复现天数 / 30)</code>；超 90 天未复现自动 retired</li>
@@ -607,25 +607,25 @@ pip3 install --user --break-system-packages javalang</code></pre>
   <!-- 22 -->
   <section id="storage">
     <h2>22. 数据存储布局</h2>
-    <p>v2 所有数据集中于 <code>~/.bee-review/</code>，<strong>不污染被审项目仓库</strong>：</p>
-    <pre><code>~/.bee-review/
+    <p>v2 所有数据集中于 <code>~/.sr/</code>，<strong>不污染被审项目仓库</strong>：</p>
+    <pre><code>~/.sr/
 ├── config.json                          # 用户配置（由模板复制）
 ├── user-preferences.json                # 偏好学习持久化
 ├── runs/&lt;id&gt;/                            # 短命产物，id=yyyymmdd-hhmmss-uniqId，全局不绑项目
 │   ├── context/  prompts/  raw/  findings/  report/
 │   └── manifest.json
 └── &lt;project&gt;/domain_lessons/&lt;role&gt;.json  # 跨 review 持久知识，按项目隔离</code></pre>
-    <div class="note"><b>提示：</b>用户面向的 runs 约定位置是 <code>~/.bee-review/runs/</code>；运维脚本 stats.py/backtest.py 默认扫描路径可能不同，建议用 <code>--output</code> / <code>--dataset</code> 显式指定。</div>
+    <div class="note"><b>提示：</b>用户面向的 runs 约定位置是 <code>~/.sr/runs/</code>；运维脚本 stats.py/backtest.py 默认扫描路径可能不同，建议用 <code>--output</code> / <code>--dataset</code> 显式指定。</div>
   </section>
 
   <!-- 23 -->
   <section id="config">
     <h2>23. config.json 详解</h2>
-    <p>模板 <code>scripts/config.json.template</code>，复制为 <code>~/.bee-review/config.json</code> 后生效。主要配置块：</p>
+    <p>模板 <code>scripts/config.json.template</code>，复制为 <code>~/.sr/config.json</code> 后生效。主要配置块：</p>
     <table>
       <tr><th>块</th><th>关键项 & 默认值</th></tr>
       <tr><td><code>workers</code></td><td>注册表式：每 worker 含 tool/model/role/timeout_seconds/prompt_template/context_layers/extra_context_hints/fallback/modes/model_overrides。<strong>新增 worker 只需加一段 JSON + 一个 prompt 文件</strong></td></tr>
-      <tr><td><code>arbiter</code></td><td>cc-agent / opus / bee-arbiter</td></tr>
+      <tr><td><code>arbiter</code></td><td>cc-agent / opus / sr-arbiter</td></tr>
       <tr><td><code>reviewer_l5</code></td><td>codex / gpt-5.4-high / trigger=critical_only</td></tr>
       <tr><td><code>context</code></td><td>l2_full_file_threshold=300；l1_max_files_per_role=15；<strong>business_spec</strong>（L1.5 业务契约）</td></tr>
       <tr><td><code>health</code></td><td>五因子权重（evidence 0.35 / schema 0.2 / investigation 0.2 / not_suspicious 0.15 / status 0.1）；repair 惩罚 0.05/次</td></tr>
@@ -659,7 +659,7 @@ bash ${CLAUDE_PLUGIN_ROOT}/scripts/lib/call_opencode.sh \
     <h2>25. 故障排查</h2>
     <table>
       <tr><th>问题</th><th>解法</th></tr>
-      <tr><td>/bee-review 找不到</td><td><code>/plugin list | grep bee-review</code>；<code>/plugin reload bee-review</code> 或重启</td></tr>
+      <tr><td>/sr 找不到</td><td><code>/plugin list | grep super-review</code>；<code>/plugin reload super-review</code> 或重启</td></tr>
       <tr><td>CLAUDE_PLUGIN_ROOT 未设</td><td>须经 <code>/plugin install</code> 安装，不要手动 cp</td></tr>
       <tr><td>OpenCode command not found</td><td><code>npm install -g opencode</code></td></tr>
       <tr><td>OpenCode not authenticated</td><td><code>opencode auth login</code></td></tr>
@@ -670,7 +670,7 @@ bash ${CLAUDE_PLUGIN_ROOT}/scripts/lib/call_opencode.sh \
       <tr><td>去重过激</td><td><code>dedup_overlap_threshold</code> 0.5 → 0.7</td></tr>
       <tr><td>review 太慢</td><td>减 worker、缩小 diff（审单 commit）、缩短超时</td></tr>
       <tr><td>调用链找不到入口</td><td>装 <code>javalang</code>；检查 FQN；看报错列出的可用方法</td></tr>
-      <tr><td>通用兜底</td><td>看 <code>~/.bee-review/runs/&lt;id&gt;/</code>；先 <code>--dry-run</code> 预演</td></tr>
+      <tr><td>通用兜底</td><td>看 <code>~/.sr/runs/&lt;id&gt;/</code>；先 <code>--dry-run</code> 预演</td></tr>
     </table>
   </section>
 
@@ -683,12 +683,12 @@ bash ${CLAUDE_PLUGIN_ROOT}/scripts/lib/call_opencode.sh \
       <tr><td>v1.4</td><td>智能降级（Fallback）策略</td></tr>
       <tr><td>v1.5</td><td>依赖追踪 + HTML 报告 + ok_empty 识别</td></tr>
       <tr><td>v1.6</td><td>易用性革命：自然语言 + 智能默认 + 反向确认 + 偏好学习</td></tr>
-      <tr><td>v1.7</td><td>/bee-workers 可用性检测</td></tr>
+      <tr><td>v1.7</td><td>/sr-workers 可用性检测</td></tr>
       <tr><td>v1.8</td><td>调用链审查（单入口）</td></tr>
       <tr><td>v1.9</td><td>多入口合并 + 共享节点串扰检测</td></tr>
       <tr><td>v2.0 (Breaking)</td><td>留痕 + Harness 校验 + ContextBundle + worker 注册表化 + 健康分 + 领域经验库</td></tr>
-      <tr><td>v2.1 (当前)</td><td>统一审阅报告（单份 HTML：决策层+审计层）+ 经验库时间衰减</td></tr>
-      <tr><td>本地增量</td><td>L1.5 业务规格注入 + 不变量驱动审查（见第 12 节）</td></tr>
+      <tr><td>v2.1</td><td>统一审阅报告（单份 HTML：决策层+审计层）+ 经验库时间衰减</td></tr>
+      <tr><td>v2.2 (当前)</td><td>品牌改名 SuperReview · 命令简写 /sr · L1.5 业务规格注入 + 不变量驱动审查 · 数据目录 ~/.sr 自动迁移</td></tr>
     </table>
   </section>
 
@@ -710,7 +710,7 @@ bash ${CLAUDE_PLUGIN_ROOT}/scripts/lib/call_opencode.sh \
 </main>
 
 <footer>
-  🐝 BeeReview 使用手册 v2.1 · 编纂 by 焦小糖 (焦点科技) · 2026-06-04<br>
+  🧬 SuperReview 使用手册 v2.2 · 编纂 by 焦小糖 (焦点科技) · 2026-06-04<br>
   本手册所有功能描述均基于真实代码核对。以磁盘留痕文件为准，不以转述为准。
 </footer>
 

@@ -2,7 +2,7 @@
 """
 extract.py - 从文件/方法/目录提取代码并包装为 unified diff 格式
 
-为 /bee-review 支持 --file / --method / --dir 三种新输入方式提供基础。
+为 /sr 支持 --file / --method / --dir 三种新输入方式提供基础。
 
 用法:
   # 整个文件 → diff
@@ -405,7 +405,7 @@ def wrap_as_diff(file_path: str, content: str, header_comment: str = "") -> str:
     """把代码内容包装为 unified diff 格式 (作为新增文件)"""
     lines = content.split("\n")
     if header_comment:
-        content_with_header = f"// === BeeReview Context ===\n{header_comment}\n// === Code to Review ===\n{content}"
+        content_with_header = f"// === SuperReview Context ===\n{header_comment}\n// === Code to Review ===\n{content}"
         lines = content_with_header.split("\n")
 
     line_count = len(lines)
@@ -446,7 +446,7 @@ def find_source_files(root: Path, max_files: int = 50) -> list[Path]:
 # 主入口
 # ─────────────────────────────────────────────────────────────
 def main():
-    parser = argparse.ArgumentParser(description="提取代码并包装为 BeeReview 可用的 diff 格式")
+    parser = argparse.ArgumentParser(description="提取代码并包装为 SuperReview 可用的 diff 格式")
     parser.add_argument("--file", type=Path, help="单个文件路径")
     parser.add_argument("--files", help="多个文件路径, 逗号分隔")
     parser.add_argument("--method", help="方法名 (需配合 --file)")

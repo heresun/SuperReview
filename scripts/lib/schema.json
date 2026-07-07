@@ -1,5 +1,5 @@
 {
-  "_doc": "BeeReview worker 输出契约的机读版本 (R2-1). 与 prompts/_schema.md 保持同步; 由 aggregator.py 做零依赖校验 (不依赖 jsonschema 库, 便于在任意用户机运行). 改这里时务必同步改 _schema.md.",
+  "_doc": "SuperReview worker 输出契约的机读版本 (R2-1). 与 prompts/_schema.md 保持同步; 由 aggregator.py 做零依赖校验 (不依赖 jsonschema 库, 便于在任意用户机运行). 改这里时务必同步改 _schema.md.",
   "version": 2,
 
   "worker_required": ["role", "investigation", "findings"],
