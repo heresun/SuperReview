@@ -354,7 +354,7 @@ Subject: 【内部工具】SuperReview 异构多模型协同代码 Review 系统
 
 ## 📞 联系维护者
 
-- **作者**: David / 焦小糖
+- **作者**: David
 - **邮箱**: yxzdev2@homebasic101.com
 - **IM**: 飞书/钉钉 @David
 - **GitHub**: focus-tech

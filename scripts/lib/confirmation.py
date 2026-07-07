@@ -43,7 +43,7 @@ def render(plan: dict, show_explain: bool = False) -> str:
 
     lines = []
     lines.append("╔══════════════════════════════════════════════════════════════╗")
-    lines.append("║  🧬  焦小糖即将审查                                            ║")
+    lines.append("║  🧬  SuperReview 即将审查                                      ║")
     lines.append("╠══════════════════════════════════════════════════════════════╣")
     lines.append("")
 

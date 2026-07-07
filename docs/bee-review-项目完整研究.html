@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>bee-review 项目完整研究文档</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --bg: #f7f8fa; --fg: #1f2430; --muted: #6b7280; --card: #ffffff;
+    --border: #e5e7eb; --accent: #d97706; --accent2: #2563eb;
+    --code-bg: #1e2430; --code-fg: #e6edf3;
+    --green: #16a34a; --yellow: #ca8a04; --red: #dc2626; --gray: #9ca3af;
+    --toc-bg: #1b1f2a; --toc-fg: #c9d1d9; --toc-hi: #f0b429;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151c; --fg: #e6edf3; --muted: #9aa4b2; --card: #1a1f29;
+      --border: #2a3240; --accent: #f0b429; --accent2: #60a5fa;
+      --code-bg: #0d1117; --code-fg: #e6edf3;
+    }
+  }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--fg); line-height: 1.7; font-size: 15px;
+  }
+  /* ── 左侧固定浮动 TOC ── */
+  .toc {
+    position: fixed; left: 0; top: 0; width: 270px; height: 100vh;
+    overflow-y: auto; background: var(--toc-bg); color: var(--toc-fg);
+    padding: 22px 16px; z-index: 100;
+  }
+  .toc h2 { font-size: 15px; color: var(--toc-hi); margin-bottom: 4px; letter-spacing: .5px; }
+  .toc .sub { font-size: 11px; color: #7d8694; margin-bottom: 16px; }
+  .toc a {
+    display: block; color: var(--toc-fg); text-decoration: none; font-size: 13px;
+    padding: 5px 10px; border-radius: 6px; margin: 1px 0; transition: all .15s;
+    border-left: 2px solid transparent;
+  }
+  .toc a:hover { background: rgba(255,255,255,.06); color: #fff; }
+  .toc a.active { background: rgba(240,180,41,.14); color: var(--toc-hi); border-left-color: var(--toc-hi); }
+  .toc a.lv2 { padding-left: 24px; font-size: 12px; color: #97a0ad; }
+  /* ── 主内容 ── */
+  main { margin-left: 270px; padding: 40px 52px 120px; max-width: 1000px; }
+  h1 { font-size: 30px; margin-bottom: 6px; letter-spacing: -.5px; }
+  h2 {
+    font-size: 23px; margin: 44px 0 16px; padding-bottom: 8px;
+    border-bottom: 2px solid var(--border); scroll-margin-top: 20px;
+  }
+  h3 { font-size: 18px; margin: 26px 0 10px; color: var(--accent2); scroll-margin-top: 20px; }
+  h4 { font-size: 15px; margin: 18px 0 8px; }
+  p { margin: 10px 0; }
+  ul, ol { margin: 10px 0 10px 24px; }
+  li { margin: 5px 0; }
+  code {
+    background: rgba(127,127,127,.16); padding: 2px 6px; border-radius: 4px;
+    font-family: "SF Mono", Consolas, monospace; font-size: 13px;
+  }
+  pre {
+    background: var(--code-bg); color: var(--code-fg); padding: 16px 18px;
+    border-radius: 10px; overflow-x: auto; margin: 14px 0; font-size: 13px; line-height: 1.55;
+  }
+  pre code { background: none; padding: 0; color: inherit; }
+  .lead {
+    font-size: 16px; color: var(--muted); margin: 14px 0 8px;
+    padding: 14px 18px; background: var(--card); border-left: 4px solid var(--accent);
+    border-radius: 0 8px 8px 0;
+  }
+  table {
+    width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13.5px;
+    background: var(--card); border-radius: 10px; overflow: hidden;
+  }
+  th, td { padding: 10px 13px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { background: rgba(127,127,127,.10); font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  .tag { display: inline-block; padding: 1px 9px; border-radius: 20px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .g { background: rgba(22,163,74,.15); color: var(--green); }
+  .y { background: rgba(202,138,4,.16); color: var(--yellow); }
+  .r { background: rgba(220,38,38,.14); color: var(--red); }
+  .gr { background: rgba(156,163,175,.18); color: var(--gray); }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 18px 22px; margin: 16px 0;
+  }
+  .note {
+    background: rgba(37,99,235,.07); border: 1px solid rgba(37,99,235,.25);
+    border-radius: 10px; padding: 12px 18px; margin: 14px 0; font-size: 14px;
+  }
+  .warn {
+    background: rgba(220,38,38,.06); border: 1px solid rgba(220,38,38,.25);
+    border-radius: 10px; padding: 12px 18px; margin: 14px 0; font-size: 14px;
+  }
+  .flow {
+    background: var(--code-bg); color: var(--code-fg); padding: 20px; border-radius: 10px;
+    overflow-x: auto; font-family: "SF Mono", Consolas, monospace; font-size: 12.5px;
+    line-height: 1.5; white-space: pre; margin: 16px 0;
+  }
+  .meta-top { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+  hr.sec { border: none; border-top: 1px dashed var(--border); margin: 40px 0; }
+  @media (max-width: 860px) {
+    .toc { position: static; width: 100%; height: auto; }
+    main { margin-left: 0; padding: 24px 18px 80px; }
+  }
+</style>
+</head>
+<body>
+<nav class="toc">
+  <h2>🐝 bee-review</h2>
+  <div class="sub">项目完整研究文档</div>
+  <a href="#c1">1 · 项目概述与定位</a>
+  <a href="#c2">2 · 核心设计理念</a>
+  <a href="#c3">3 · 系统架构与数据流</a>
+  <a href="#c4">4 · 角色分工与审查视角</a>
+  <a href="#c5">5 · 核心模块详解</a>
+  <a href="#c5-1" class="lv2">5.1 命令层</a>
+  <a href="#c5-2" class="lv2">5.2 编排器 L1</a>
+  <a href="#c5-3" class="lv2">5.3 派发与 Worker</a>
+  <a href="#c5-4" class="lv2">5.4 聚合器 L3</a>
+  <a href="#c5-5" class="lv2">5.5 校验 harness</a>
+  <a href="#c5-6" class="lv2">5.6 上下文预填充</a>
+  <a href="#c5-7" class="lv2">5.7 领域经验库</a>
+  <a href="#c5-8" class="lv2">5.8 仲裁器 L4</a>
+  <a href="#c5-9" class="lv2">5.9 报告渲染</a>
+  <a href="#c6">6 · Severity 分层聚合</a>
+  <a href="#c7">7 · 配置系统</a>
+  <a href="#c8">8 · 接线现状盘点</a>
+  <a href="#c9">9 · 项目现状评估</a>
+  <a href="#c10">10 · 附录</a>
+</nav>
+<main>
+<h1>🐝 bee-review 项目完整研究文档</h1>
+<div class="meta-top">对外名 SuperReview · 异构多模型协同代码审查系统 · 基于源码逐行研究 · 生成于 2026-07-07</div>
+<div class="lead">
+本文档基于对 <code>/Users/david/AIProjects/bee-review</code> 仓库的第一手源码研究撰写，逐层拆解其架构、模块、数据流与配置，并<strong>诚实标注每项能力的真实接线状态（🟢 已通 / 🟡 部分 / 🔴 断链或孤儿）</strong>，与文档宣传口径的差异一并披露，供后续研究与维护参考。
+</div>
+
+<h2 id="c1">1 · 项目概述与定位</h2>
+<p><strong>bee-review（对外品牌 SuperReview）是一个跑在 Claude Code 之上的「异构多模型协同」AI 代码审查系统。</strong>它调度来自不同厂商的多个 LLM（Claude / DeepSeek / Qwen / GPT-5），以角色化分工的方式对代码进行交叉审查，再聚合、仲裁出最终结论。</p>
+
+<div class="card">
+<h4>🎯 核心定位（README 原文，已核对）</h4>
+<p>它是<strong>代码审查工具，不是变更对比工具</strong>。它不关心"和老代码相比改了什么"，只关心 <strong>"这段代码本身写对了吗"</strong>——有没有逻辑 / 业务 / 安全 / 性能 bug。无论输入是完整文件、单个方法、目录还是 diff，所有 worker 审查的都是"代码现状"本身。</p>
+</div>
+
+<h3>名字的由来与"双身份"</h3>
+<p>项目有两个名字，反映了一次<strong>品牌迁移</strong>：</p>
+<ul>
+<li><strong>BeeReview（蜂群）</strong> —— 原名。"蜂群"比喻一群不同的 AI worker 像蜜蜂一样分头协作。本地目录名 <code>bee-review</code>、<code>skills/bee-review</code>（标注 v0.9）、agent 类型 <code>bee-orchestrator</code>/<code>bee-arbiter</code> 都沿用此名。</li>
+<li><strong>SuperReview</strong> —— 新名。git 远程仓库为 <code>heresun/SuperReview.git</code>，命令 <code>/sr</code>、<code>skills/sr</code>、插件名 <code>super-review</code>、运行时目录 <code>~/.sr/</code> 都用新名。</li>
+</ul>
+<p><code>.claude/</code> 目录下 <code>sr-*</code> 与 <code>bee-*</code> 两套 command / agent / skill <strong>并存</strong>，是迁移期的过渡产物。</p>
+
+<div class="note">
+<strong>关键背景 · 存在孪生仓库：</strong> <code>~/AIProjects/</code> 下同时有 <code>bee-review</code>（本项目，精简重构版）和 <code>super-review</code>（功能更全的重型版本）两个高度相似但架构不同的仓库。本文档只描述 <strong>bee-review</strong>。两者关系详见第 9 章。
+</div>
+
+<h3>版本演进（git 历史）</h3>
+<pre><code>v1.5   从"变更审查"升级为"全量代码审查"，重构编排器与聚合器
+v2.0.0 留痕 / harness 校验 / 上下文预填充 / 领域经验库（四大 v2 能力落地）
+v2.1.0 统一审阅报告：单份 HTML 同时呈现决策层 + 审计层
+最新   L1.5 业务规格注入 + 不变量驱动审查 + 完善使用手册</code></pre>
+
+<!-- INSERT-HERE -->
+
+</main>
+<script>
+  const links = Array.from(document.querySelectorAll('.toc a'));
+  const map = {};
+  links.forEach(a => { const id = a.getAttribute('href').slice(1); map[id] = a; });
+  const obs = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        links.forEach(l => l.classList.remove('active'));
+        const a = map[e.target.id];
+        if (a) a.classList.add('active');
+      }
+    });
+  }, { rootMargin: '0px 0px -75% 0px', threshold: 0 });
+  document.querySelectorAll('main [id]').forEach(el => obs.observe(el));
+</script>
+</body>
+</html>

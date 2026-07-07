@@ -38,7 +38,7 @@ description: |
 - ✅ `/sr 看下 PaymentService.refund`
 - ✅ `/sr 快速过一下 Util.java`
 - ✅ `/sr 审查 src/payment 目录, 别外发`
-- ✅ `焦小糖, 帮我看下 OrderController.java` (无 /sr, skill 自动触发)
+- ✅ `SuperReview, 帮我看下 OrderController.java` (无 /sr, skill 自动触发)
 
 ## 5 个 Worker 角色
 

@@ -124,7 +124,7 @@ $ /sr PaymentService
 ```
 $ /sr PhotoController
 
-焦小糖找到 3 个候选:
+SuperReview 找到 3 个候选:
   1. media-site/src/.../PhotoController.java
   2. portal/src/.../PhotoController.java
   3. admin/src/.../PhotoController.java
@@ -137,7 +137,7 @@ $ /sr PhotoController
 ```
 $ /sr PaymentService.refun
 
-焦小糖找到 2 个方法:
+SuperReview 找到 2 个方法:
   1. PaymentService.refund() at line 42
   2. PaymentService.refundPartial() at line 88
 
@@ -147,7 +147,7 @@ $ /sr PaymentService.refun
 ## 10. Skill 自动触发 (无 /sr 前缀)
 
 ```
-焦小糖, 帮我看下 PhotoController.java
+SuperReview, 帮我看下 PhotoController.java
 → skill 自动触发 /sr
 
 OrderService.refund() 有没有问题
@@ -163,7 +163,7 @@ review 一下我刚改的代码
 
 ```
 ╔══════════════════════════════════════════════════════════════╗
-║  🧬  焦小糖即将审查                                            ║
+║  🧬  SuperReview 即将审查                                      ║
 ╠══════════════════════════════════════════════════════════════╣
 
   📁 模式:      file
@@ -187,12 +187,12 @@ review 一下我刚改的代码
 
 ```
 用户: E
-焦小糖: 想调整什么? (可多个)
+SuperReview: 想调整什么? (可多个)
   常见: "深度 2"/"加 L5"/"只看安全"/"内网模式"/"成本 0.2"
 
 用户: 深度 2 + 加 L5
 
-焦小糖: 已调整:
+SuperReview: 已调整:
   🔗 依赖: 2 层 (预计 12 个文件)
   ⚖  L5 复审: ✓ 启用
   💰 新成本: ~$0.85
@@ -221,7 +221,7 @@ review 一下我刚改的代码
 ```
 $ /sr 审查 X 那个东西
 
-焦小糖没理解您的意思 😅
+SuperReview 没理解您的意思 😅
 
 您说的是: "审查 X 那个东西"
 

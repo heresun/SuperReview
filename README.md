@@ -283,9 +283,9 @@ MIT License - 详见 [LICENSE](LICENSE)
 
 ## 📞 联系
 
-- 作者: David / 焦小糖 (焦点科技)
+- 作者: David
 - 反馈: GitHub Issues
 
 ---
 
-**Made with 💛 by 焦小糖** (◕‿◕✿)
+**Made with 💛 by David** (◕‿◕✿)

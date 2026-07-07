@@ -1271,7 +1271,7 @@ th {{ background: #f6f8fa; font-weight: 600; }}
 
 <div class="footer">
   <p>📄 SuperReview 审查报告 · 生成于 {datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}</p>
-  <p>(◕‿◕✿) 焦点科技 AI 助手</p>
+  <p>(◕‿◕✿) SuperReview AI 助手</p>
 </div>
 
 </main>
